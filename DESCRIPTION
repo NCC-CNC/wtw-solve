@@ -1,0 +1,12 @@
+Type: project
+Description: Solve WTW prioritizations from wtw-data-prep2 sparse inputs.
+Imports:
+    gurobi,
+    optparse,
+    slam,
+    wheretowork,
+    yaml
+Suggests:
+    testthat
+Remotes:
+    NCC-CNC/wheretowork@sparse-matrix-data

@@ -53,3 +53,8 @@ rsconnect/
 src/*.o
 src/*.so
 src/*.dll
+
+# Claude Code (local only)
+.claude/
+CLAUDE.md
+docs/handoffs/
