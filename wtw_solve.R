@@ -44,7 +44,7 @@ t0 <- Sys.time()
 inputs <- read_data_dir(opt$data_dir)
 check_layer_names(opt, inputs$layers)
 log_msg(
-  opt, "data_dir checked: ", nrow(inputs$groups), " groups, ",
-  nrow(inputs$layers), " layers | ",
+  opt, "data_dir checked: ", length(unique(inputs$layers$file)),
+  " sparse matrix files, ", nrow(inputs$layers), " layers | ",
   round(as.numeric(Sys.time() - t0, units = "secs"), 1), " s"
 )

@@ -44,8 +44,8 @@ parse_args <- function(args) {
         type = "character",
         help = paste(
           "Required, here or in --config: the sparse project's wtw/ directory",
-          "path (containing groups.csv, layers.csv, boundary.rds,",
-          "planning_units.tif, group .rds files)"
+          "path (containing layers.csv, boundary.rds, planning_units.tif,",
+          "pu_cells.rds, .rds sparse matrix files)"
         )
       ),
       option(c("-o", "--out_dir"),

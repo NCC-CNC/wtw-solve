@@ -77,7 +77,7 @@ Rscript wtw_solve.R -d DIR -o DIR -v "NCC SDM=0.3,T_NAT_NCC_SDM_Accipiter cooper
 tested and may be dropped.
 
 Progress messages start with the date and time, e.g.
-`2026-12-10 14:03:22  data_dir checked: 21 groups, 1570 layers | 0.1 s`. The
+`2026-12-10 14:03:22  data_dir checked: 21 sparse matrix files, 1570 layers | 0.1 s`. The
 first lines give the host, process id and every setting. Gurobi's log is not
 yet written to `--logfile`, or silenced by `--quiet`, as the solve isn't
 written yet.

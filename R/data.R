@@ -4,20 +4,17 @@
 #
 # data_dir: the wtw/ directory path
 #
-# Checks that the files the solve reads exist; that groups.csv and
-# layers.csv have the columns it uses; that group names are unique and
-# every group's matrix file exists; that every layer's group is in
-# groups.csv, with n_layers layers per group, whose rows are 1 to n_layers
-# (each once); that layer names are unique;
-# that layer types are theme, weight, include or exclude; and that every
-# theme layer's goal is a proportion in (0, 1].
+# Checks that the files the solve reads exist; that layers.csv has the
+# columns it uses; that every sparse matrix file in its file column exists;
+# that each sparse matrix file's rows are 1 to its number of layers (each
+# once); that layer names are unique; that layer types are theme, weight,
+# include or exclude; and that every theme layer's goal is a proportion in
+# (0, 1].
 #
-# Returns list(groups, layers): the two CSVs as data frames (blank cells
-# NA).
+# Returns list(layers): layers.csv as a data frame (blank cells NA).
 read_data_dir <- function(data_dir) {
   required <- c(
-    "groups.csv", "layers.csv", "boundary.rds", "planning_units.tif",
-    "pu_cells.rds"
+    "layers.csv", "boundary.rds", "planning_units.tif", "pu_cells.rds"
   )
   missing <- required[!file.exists(file.path(data_dir, required))]
   if (length(missing)) {
@@ -34,9 +31,8 @@ read_data_dir <- function(data_dir) {
     }
     x
   }
-  groups <- read("groups.csv", c("group", "file", "n_layers"))
   layers <- read(
-    "layers.csv", c("group", "file", "row", "name", "type", "theme", "goal")
+    "layers.csv", c("file", "row", "name", "type", "theme", "goal")
   )
   # list the first few of many values
   some <- function(x) {
@@ -47,36 +43,21 @@ read_data_dir <- function(data_dir) {
     )
   }
 
-  # groups
-  dup <- groups$group[duplicated(groups$group)]
-  if (length(dup)) stop("groups.csv has repeated groups: ", some(dup))
-  missing <- groups$file[!file.exists(file.path(data_dir, groups$file))]
+  # sparse matrix files
+  files <- unique(layers$file)
+  missing <- files[!file.exists(file.path(data_dir, files))]
   if (length(missing)) {
-    stop("group files missing from data_dir: ", some(missing))
+    stop("sparse matrix files missing from data_dir: ", some(missing))
   }
-
-  # layers vs groups
-  unknown <- setdiff(layers$group, groups$group)
-  if (length(unknown)) {
-    stop("layers.csv has groups not in groups.csv: ", some(unknown))
-  }
-  n <- table(factor(layers$group, levels = groups$group))
-  wrong <- groups$group[as.vector(n[groups$group]) != groups$n_layers]
-  if (length(wrong)) {
-    stop(
-      "layers.csv doesn't have n_layers layers (groups.csv) for groups: ",
-      some(wrong)
-    )
-  }
-  # row: the layer's matrix row, so 1 to n_layers in each group
-  wrong <- groups$group[vapply(groups$group, function(g) {
-    r <- suppressWarnings(as.numeric(layers$row[layers$group == g]))
+  # row: the layer's matrix row, so 1 to n in a file of n layers
+  wrong <- files[vapply(files, function(f) {
+    r <- suppressWarnings(as.numeric(layers$row[layers$file == f]))
     !identical(sort(r), as.numeric(seq_along(r)))
   }, logical(1))]
   if (length(wrong)) {
     stop(
-      "layers.csv's rows aren't 1 to n_layers, each once, for groups: ",
-      some(wrong)
+      "layers.csv's rows aren't 1 to the sparse matrix file's number of ",
+      "layers, each once, for sparse matrix files: ", some(wrong)
     )
   }
 
@@ -100,7 +81,7 @@ read_data_dir <- function(data_dir) {
     )
   }
 
-  list(groups = groups, layers = layers)
+  list(layers = layers)
 }
 
 # Check the layer and theme names given to --goal_overrides, --weights,
