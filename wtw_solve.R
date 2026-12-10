@@ -3,6 +3,7 @@
 # solver code (sparse-matrix-data branch).
 #
 #   Rscript wtw_solve.R --data_dir=DIR --out_dir=DIR [options]
+#   Rscript wtw_solve.R --config=FILE [options]   (see examples/config.yaml)
 #   Rscript wtw_solve.R --help      lists the arguments (see R/args.R)
 # -----------------------------------------------------------------------------
 

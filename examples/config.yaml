@@ -1,0 +1,78 @@
+# Example settings for one wtw_solve.R run:
+#
+#   Rscript wtw_solve.R --config=examples/config.yaml
+#
+# Keys are the script's long option names (Rscript wtw_solve.R --help).
+# Options given on the command line override these settings, e.g.
+#
+#   Rscript wtw_solve.R --config=examples/config.yaml --boundary_gap=0.2
+#
+# Leave a key out (or comment it out) to use its default. Relative paths are
+# relative to this file's folder. Layer and theme names are as in the
+# project's layers.csv; these are from the South Western Ontario test data.
+
+# Required --------------------------------------------------------------------
+# The sparse project's wtw/ folder (written by wtw-data-prep2 with
+# output_format = "sparse"); never written to
+data_dir: C:/workspace/data/weston-wildfire/SWO_1km_data_prep_20261210/wtw
+# Output folder for this run
+out_dir: C:/workspace/data/weston-wildfire/SWO_1km_data_prep_20261210/runs/example
+
+# Formulation -----------------------------------------------------------------
+# two_stage (as in WTW) or single (untested; see CLAUDE.md)
+formulation: two_stage
+
+# Goals -----------------------------------------------------------------------
+# default: the project's goals (layers.csv's goal column), or one proportion
+# for every theme layer, e.g. 0.2
+goals: default
+# Goals for whole themes or single layers; a layer named here takes priority
+# over its theme. Names with spaces need no quotes here
+goal_overrides:
+  NCC SDM: 0.3
+  T_NAT_NCC_SDM_Accipiter cooperii: 0.5
+
+# Weights (two_stage only) ----------------------------------------------------
+# Weight layers to switch on, with factors from -100 to 100 (not 0): positive
+# prefers higher values, negative avoids them. Or a list of names, each at 100
+weights:
+  W_NAT_KBA_Percent: 100
+  W_NAT_CDN_HF_Modified_cum_threat_20240808_1km: -50
+
+# Includes and excludes -------------------------------------------------------
+# default: all of the project's; none; or a list of layer names
+includes: default
+excludes: default
+# Excludes win where they overlap includes (WTW's "Override includes")
+override_includes: false
+
+# Area budget (two_stage only) ------------------------------------------------
+# A proportion of the total area: maximise goal coverage within it instead
+# of a min set
+# budget: 0.17
+
+# Clustering ------------------------------------------------------------------
+# two_stage: extra cost allowed for clustering, as a proportion (the app's
+# "Spatial clustering" / 100); 0 = no clustering solve
+boundary_gap: 0.1
+# single only: boundary penalty per km of exposed edge
+# penalty: 0.25
+
+# Solver ----------------------------------------------------------------------
+threads: 1
+# Optimality gaps; leave out for WTW's defaults (golem-config.yml)
+# gap_1: 0.001
+gap_2: 0.1
+# Time limits in seconds; leave out for no limit
+# time_limit_1: 86400
+time_limit_2: 3600
+# Extra Gurobi parameters for the clustering solve (two_stage with clustering)
+gurobi_2:
+  Method: 2
+  NoRelHeurTime: 3600
+
+# Other -----------------------------------------------------------------------
+# two_stage only: a folder to cache the first solve between runs
+# cache_dir: C:/workspace/data/weston-wildfire/SWO_1km_data_prep_20261210/cache
+# single only: an .rds solution vector to warm-start from
+# start_solution: C:/workspace/data/weston-wildfire/SWO_1km_data_prep_20261210/runs/cost_only/solution.rds

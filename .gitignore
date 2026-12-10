@@ -58,3 +58,7 @@ src/*.dll
 .claude/
 CLAUDE.md
 docs/handoffs/
+
+# README previews
+README.html
+README_files/

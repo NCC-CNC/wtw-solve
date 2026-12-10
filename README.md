@@ -1,2 +1,97 @@
 # wtw-solve
 Scripted Where To Work solves using sparse data from wtw-data-prep2
+
+The script reads one copy of a project's sparse inputs (wtw-data-prep2 with
+`output_format = "sparse"`) and solves with wheretowork's solver code, so
+many runs with different settings can share the same data, nationally
+included.
+
+**Status:** in development. The script checks Gurobi and parses its
+settings; the solve itself is not written yet.
+
+## Requirements
+
+- R with renv: run from the repo root so renv activates, and restore the
+  packages with `renv::restore()`.
+- Gurobi, with its R package (it ships with Gurobi, not CRAN:
+  `<GUROBI_HOME>/R`).
+
+## Usage
+
+Settings come from command-line options, a YAML file, or both:
+
+```
+Rscript wtw_solve.R --data_dir=DIR --out_dir=DIR [options]
+Rscript wtw_solve.R --config=FILE [options]
+Rscript wtw_solve.R --help
+```
+
+Options given on the command line override the file's settings, so a file
+can hold a base setup and the command line vary one thing:
+
+```
+Rscript wtw_solve.R --config=examples/config.yaml --boundary_gap=0.2
+```
+
+`--help` describes every option. In short:
+
+| Option | Short | Setting |
+|---|---|---|
+| `--config` | | YAML settings file for this run |
+| `--data_dir` | `-d` | Required: the sparse project's `wtw/` folder |
+| `--out_dir` | `-o` | Required: output folder |
+| `--formulation` | | `two_stage` (as in WTW, the default) or `single` |
+| `--goals` | `-g` | `default` (the project's goals) or one proportion for every theme layer |
+| `--goal_overrides` | `-v` | Goals for named themes or layers (`NAME=value,...`); a layer beats its theme |
+| `--weights` | `-w` | Weight layers to switch on, `NAME` or `NAME=factor` (-100 to 100, not 0; default 100) |
+| `--includes` | `-i` | `default` (all of the project's), `none`, or layer names |
+| `--excludes` | `-e` | `default` (all of the project's), `none`, or layer names |
+| `--override_includes` | | Excludes win where they overlap includes |
+| `--budget` | `-b` | Area budget as a proportion: maximise goal coverage within it |
+| `--boundary_gap` | `-c` | Clustering: extra cost allowed, as a proportion (0 = none) |
+| `--penalty` | `-p` | `single` only: boundary penalty per km of exposed edge |
+| `--threads` | `-t` | Gurobi threads |
+| `--gap_1`, `--gap_2` | | Optimality gaps for the first and clustering solves |
+| `--time_limit_1`, `--time_limit_2` | | Time limits in seconds for the same |
+| `--gurobi_2` | | Extra Gurobi parameters for the clustering solve |
+| `--cache_dir` | | `two_stage` only: cache the first solve between runs |
+| `--start_solution` | | `single` only: a solution `.rds` to warm-start from |
+
+Options that the chosen formulation would ignore are refused, e.g.
+`--penalty` with `two_stage`, or `--gap_2` without clustering. Layer and
+theme names are as in the project's `layers.csv` (`name` and `theme`
+columns). On the command line, quote values with names that have spaces:
+
+```
+Rscript wtw_solve.R -d DIR -o DIR -v "NCC SDM=0.3,T_NAT_NCC_SDM_Accipiter cooperii=0.5"
+```
+
+`--formulation=single`, `--penalty` and `--start_solution` have barely been
+tested and may be dropped.
+
+## Settings file
+
+A YAML file with the long option names as keys, one file per run. See
+[examples/config.yaml](examples/config.yaml) for every setting.
+
+- `goal_overrides`, `weights` and `gurobi_2` can be mappings (`NAME: value`),
+  and `weights`, `includes` and `excludes` lists of names. Names with spaces
+  need no quotes. The command line's comma-separated forms work too.
+- Paths can be full, or relative to the file's folder.
+- Leave a setting out to use its default.
+
+```yaml
+data_dir: /data/national/wtw
+out_dir: /runs/cluster_10
+goal_overrides:
+  NCC SDM: 0.3
+weights:
+  W_NAT_KBA_Percent: 100
+boundary_gap: 0.1
+```
+
+## Tests
+
+```
+Rscript tests/testthat.R
+```

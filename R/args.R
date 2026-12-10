@@ -2,84 +2,141 @@
 #
 # args: character vector of arguments (commandArgs(TRUE))
 #
+# Settings can also come from a --config YAML file (see read_config()).
+# Options given on the command line override the file's settings, which
+# override the defaults.
+#
 # gap_1 and gap_2 default to solver_gap_1 and solver_gap_2 in the installed
 # wheretowork's golem-config.yml.
 #
+# Arguments the chosen formulation would ignore are refused: with two_stage,
+# penalty and start_solution, and without clustering (boundary_gap 0) gurobi_2,
+# gap_2 and time_limit_2; with single, boundary_gap, weights, budget,
+# gurobi_2, gap_1, time_limit_1 and cache_dir.
+#
 # Returns a named list of typed values. Unset optional values are NULL
-# (budget, time_limit_1, time_limit_2, cache_dir, start). goal is a number,
-# or "default". Paths are absolute.
+# (budget, time_limit_1, time_limit_2, cache_dir, start_solution), as are
+# values the formulation doesn't use (two_stage: penalty, and gap_2 without
+# clustering; single: boundary_gap, gap_1). goals is
+# "default" or a number; goal_overrides is a named numeric vector of
+# layer or theme goals (empty when none). includes and excludes are "default"
+# (all of the project's) or a character vector of layer names (empty for
+# none); override_includes is TRUE or FALSE. Paths are absolute.
 parse_args <- function(args) {
   option <- optparse::make_option
   parser <- optparse::OptionParser(
-    usage = "Rscript wtw_solve.R --data_dir=DIR --out_dir=DIR [options]",
+    usage = paste(
+      "Rscript wtw_solve.R --data_dir=DIR --out_dir=DIR [options]\n",
+      "      Rscript wtw_solve.R --config=FILE [options]"
+    ),
     option_list = list(
-      option("--data_dir",
+      option("--config",
         type = "character",
         help = paste(
-          "Required: the sparse project's wtw/ folder (groups.csv,",
-          "layers.csv, boundary.rds, planning_units.tif, group .rds files)"
+          "A YAML file of settings for this run, with these options' long",
+          "names as keys (e.g. boundary_gap: 0.1). goal_overrides, weights",
+          "and gurobi_2 can be mappings (NAME: value), and weights, includes",
+          "and excludes lists of names. Relative paths in it are relative to",
+          "its folder. Options given here override its settings"
         )
       ),
-      option("--out_dir",
+      option(c("-d", "--data_dir"),
         type = "character",
         help = paste(
-          "Required: output folder. Must be outside data_dir, which is",
-          "never written to"
+          "Required, here or in --config: the sparse project's wtw/ directory",
+          "path (containing groups.csv, layers.csv, boundary.rds,",
+          "planning_units.tif, group .rds files)"
         )
+      ),
+      option(c("-o", "--out_dir"),
+        type = "character",
+        help = "Required, here or in --config: output directory path"
       ),
       option("--formulation",
-        type = "character", default = "two_stage",
+        type = "character",
         help = paste(
-          "two_stage: WTW's min_set_result(), cost-only solve then",
+          "two_stage: as in WTW, a solve without clustering, then a",
           "clustering solve. single: one prioritizr solve, min set +",
           "boundary penalties (uniform cost only), warm-started from",
-          "--start [default %default]"
+          "--start_solution [default: two_stage]"
         )
       ),
-      option("--goal",
-        type = "character", default = "0.2",
-        help = paste(
-          "Goal for every theme layer, as a proportion, or \"default\":",
-          "WTW project defaults as set by wtw-data-prep2 step 04 (species =",
-          "Goal in WTW_NAT_SPECIES_METADATA.xlsx, habitat = 0.2), from",
-          "layers.csv's goal column: the goals of the standard project's",
-          "config [default %default]"
-        )
-      ),
-      option("--boundary_gap",
-        type = "double", default = 0,
-        help = paste(
-          "two_stage: extra cost allowed for clustering, as a proportion.",
-          "0 = cost-only solve only, as in the app: spatial clustering",
-          "starts switched off [default %default]"
-        )
-      ),
-      option("--penalty",
-        type = "double", default = 0.25,
-        help = paste(
-          "single: boundary penalty per km of exposed edge, in units of one",
-          "planning unit's cost (cost = 1 per unit) [default %default]"
-        )
-      ),
-      option("--weights",
+      option(c("-g", "--goals"),
         type = "character",
         help = paste(
-          "Comma-separated weight layer names to switch on, as in",
-          "layers.csv (e.g. W_NAT_KBA_Percent). two_stage only",
-          "[default: none = uniform cost]"
+          "Theme layer goals, as proportions. \"default\": WTW project",
+          "defaults as set by wtw-data-prep2 step 04 (species = Goal in",
+          "WTW_NAT_SPECIES_METADATA.xlsx, habitat = 0.2), from layers.csv's",
+          "goal column: the goals of the standard project's config. Or a",
+          "single value: that goal for every theme layer [default: default]"
         )
       ),
-      option("--factors",
+      option(c("-v", "--goal_overrides"),
         type = "character",
         help = paste(
-          "Comma-separated weight factors, -100 to 100 and not 0, in the",
-          "same order as --weights, or one value for all. Positive: higher",
-          "values are preferred (lower cost); negative: higher values are",
-          "avoided (higher cost). As in the app, only the sign and the",
-          "relative sizes matter [default: 100]"
+          "Comma-separated NAME=value goals, as proportions, for theme",
+          "layers or whole themes, with names as in layers.csv's name or",
+          "theme column (e.g. \"NCC SDM=0.3,NAME_1=0.5\"). Quote the value",
+          "when a theme or layer name has spaces, as the NCC SDM layers do",
+          "(e.g. \"T_NAT_NCC_SDM_Accipiter cooperii=0.5\"). They replace the",
+          "--goals goals of those layers. A layer named takes priority over",
+          "its theme [default: none]"
         )
       ),
-      option("--budget",
+      option(c("-c", "--boundary_gap"),
+        type = "double",
+        help = paste(
+          "two_stage only: extra cost allowed for clustering, as a",
+          "proportion. 0 = cost-only solve only, as in the app: spatial",
+          "clustering starts switched off [default: 0]"
+        )
+      ),
+      option(c("-p", "--penalty"),
+        type = "double",
+        help = paste(
+          "single only: boundary penalty per km of exposed edge, in units of",
+          "one planning unit's cost (cost = 1 per unit) [default: 0.25]"
+        )
+      ),
+      option(c("-w", "--weights"),
+        type = "character",
+        help = paste(
+          "Comma-separated weight layers to switch on, as NAME or",
+          "NAME=factor, with layer names as in layers.csv (e.g.",
+          "W_NAT_KBA_Percent=100,W_NAT_HFI=-50). Factors are -100 to 100",
+          "and not 0; a name without one gets 100. Positive: higher values",
+          "are preferred (lower cost); negative: higher values are avoided",
+          "(higher cost). As in the app, only the sign and the relative",
+          "sizes matter. two_stage only [default: none = uniform cost]"
+        )
+      ),
+      option(c("-i", "--includes"),
+        type = "character",
+        help = paste(
+          "Include layers to switch on (locked in). \"default\": all of the",
+          "project's includes, as in the standard project's config.",
+          "\"none\": no includes. Or comma-separated layer names, as in",
+          "layers.csv: only those [default: default]"
+        )
+      ),
+      option(c("-e", "--excludes"),
+        type = "character",
+        help = paste(
+          "Exclude layers to switch on (locked out). \"default\": all of the",
+          "project's excludes, as in the standard project's config.",
+          "\"none\": no excludes. Or comma-separated layer names, as in",
+          "layers.csv: only those [default: default]"
+        )
+      ),
+      option("--override_includes",
+        action = "store_true",
+        help = paste(
+          "Where includes and excludes overlap, excludes win (WTW's",
+          "\"Override includes\"). Without it, includes win, as in the app",
+          "by default"
+        )
+      ),
+      option(c("-b", "--budget"),
         type = "double",
         help = paste(
           "two_stage only: area budget as a proportion (0-1) of the total",
@@ -89,55 +146,81 @@ parse_args <- function(args) {
           "[default: none = min set]"
         )
       ),
-      option("--threads",
-        type = "double", default = 1,
-        help = "Gurobi threads; more than 8 will not be used [default %default]"
+      option(c("-t", "--threads"),
+        type = "double",
+        help = "Gurobi threads; more than 8 will not be used [default: 1]"
       ),
       option("--gurobi_2",
         type = "character",
         help = paste(
-          "two_stage only: extra Gurobi parameters for the clustering",
-          "(second) solve, as comma-separated Name=value, e.g.",
+          "two_stage with --boundary_gap above 0 only: extra Gurobi",
+          "parameters for the clustering (second) solve, as comma-separated",
+          "Name=value, e.g.",
           "--gurobi_2=Method=2,NoRelHeurTime=3600. Changes which solution a",
           "time-limited solve returns [default: none = Gurobi's defaults]"
         )
       ),
       option("--gap_1",
         type = "double",
-        help = "Optimality gap, first solve [default: from golem-config.yml]"
+        help = paste(
+          "two_stage only: optimality gap, first solve",
+          "[default: from golem-config.yml]"
+        )
       ),
       option("--gap_2",
         type = "double",
         help = paste(
-          "Optimality gap, second solve; single uses gap_2",
-          "[default: from golem-config.yml]"
+          "Optimality gap, second solve (two_stage with --boundary_gap above",
+          "0), or the single solve [default: from golem-config.yml]"
         )
       ),
       option("--time_limit_1",
         type = "double",
-        help = "Time limit in seconds, first solve [default: no limit]"
+        help = paste(
+          "two_stage only: time limit in seconds, first solve",
+          "[default: no limit]"
+        )
       ),
       option("--time_limit_2",
         type = "double",
         help = paste(
-          "Time limit in seconds, second solve; single uses time_limit_2",
-          "[default: no limit]"
+          "Time limit in seconds, second solve (two_stage with",
+          "--boundary_gap above 0), or the single solve [default: no limit]"
         )
       ),
       option("--cache_dir",
         type = "character",
         help = paste(
-          "two_stage: cachem::cache_disk() folder, so runs with the same",
-          "goals/weights/includes reuse one cost-only solution"
+          "two_stage only: cachem::cache_disk() folder, so runs with the",
+          "same goals/weights/includes reuse one cost-only solution"
         )
       ),
-      option("--start",
+      option("--start_solution",
         type = "character",
-        help = "single: .rds of a solution vector to warm-start from"
+        help = paste("single only: Path to a .rds of a solution vector to",
+        "warm-start from")
       )
     )
   )
-  opt <- optparse::parse_args(parser, args)
+  # settings: the defaults, then --config's, then the command line's (an
+  # option left out is missing from optparse's list)
+  cli <- optparse::parse_args(parser, args)
+  cli$help <- NULL
+  keys <- setdiff(
+    vapply(parser@options, function(o) o@dest, character(1)),
+    c("help", "config")
+  )
+  from_file <- if (is.null(cli$config)) {
+    list()
+  } else {
+    read_config(cli$config, keys)
+  }
+  cli$config <- NULL
+  defaults <- list(
+    formulation = "two_stage", goals = "default", includes = "default",
+    excludes = "default", threads = 1, override_includes = FALSE
+  )
+  opt <- utils::modifyList(utils::modifyList(defaults, from_file), cli)
 
   # numbers: optparse returns NA for a value that isn't a number
   for (name in c(
@@ -170,12 +253,30 @@ parse_args <- function(args) {
   }
   two_stage <- opt$formulation == "two_stage"
 
-  # goal: a proportion in (0, 1], or "default"
-  goal <- opt$goal
-  if (!identical(goal, "default")) {
-    goal <- suppressWarnings(as.numeric(goal))
-    if (is.na(goal) || !(goal > 0 && goal <= 1)) {
-      stop("--goal must be a proportion in (0, 1], or default")
+  # goals: a proportion in (0, 1], or "default"
+  is_prop <- function(x) !is.na(x) && x > 0 && x <= 1
+  goals <- opt$goals
+  if (!identical(goals, "default")) {
+    goals <- suppressWarnings(as.numeric(goals))
+    if (!is_prop(goals)) {
+      stop("--goals must be a proportion in (0, 1], or default")
+    }
+  }
+
+  # goal_overrides: A=0.3,B=0.5 -> c(A = 0.3, B = 0.5); a repeated name:
+  # the last wins
+  goal_overrides <- numeric(0)
+  if (!is.null(opt$goal_overrides)) {
+    for (p in strsplit(opt$goal_overrides, ",")[[1]]) {
+      kv <- strsplit(trimws(p), "=", fixed = TRUE)[[1]]
+      val <- suppressWarnings(as.numeric(kv[2]))
+      if (length(kv) != 2 || !nzchar(kv[1]) || !is_prop(val)) {
+        stop(
+          "bad --goal_overrides entry: ", p,
+          " (NAME=value, the value a proportion in (0, 1])"
+        )
+      }
+      goal_overrides[kv[1]] <- val
     }
   }
 
@@ -186,7 +287,6 @@ parse_args <- function(args) {
   # Method=2,NoRelHeurTime=3600 -> list(Method = 2, NoRelHeurTime = 3600)
   gurobi_2 <- list()
   if (!is.null(opt$gurobi_2)) {
-    if (!two_stage) stop("--gurobi_2 needs two_stage")
     for (p in strsplit(opt$gurobi_2, ",")[[1]]) {
       kv <- strsplit(trimws(p), "=", fixed = TRUE)[[1]]
       val <- suppressWarnings(as.numeric(kv[2]))
@@ -196,8 +296,8 @@ parse_args <- function(args) {
   }
 
   budget <- opt$budget
-  if (!is.null(budget) && (!two_stage || !(budget > 0 && budget <= 1))) {
-    stop("--budget must be a proportion in (0, 1], with two_stage")
+  if (!is.null(budget) && !(budget > 0 && budget <= 1)) {
+    stop("--budget must be a proportion in (0, 1]")
   }
 
   cfg <- suppressWarnings(
@@ -218,62 +318,193 @@ parse_args <- function(args) {
   time_limit_1 <- whole("time_limit_1")
   time_limit_2 <- whole("time_limit_2")
 
-  # weights and factors: one factor for all weights, or one per weight
-  weights <- if (!is.null(opt$weights)) {
-    strsplit(opt$weights, ",")[[1]]
-  } else {
-    character(0)
+  # weights: A=50,B -> weights c("A", "B"), factors c(50, 100); a name
+  # without a factor: 100; a repeated name: the last wins
+  w <- numeric(0)
+  if (!is.null(opt$weights)) {
+    for (p in strsplit(opt$weights, ",")[[1]]) {
+      # (strsplit drops a trailing empty field: "A=" gives "A")
+      has_factor <- grepl("=", p, fixed = TRUE)
+      kv <- strsplit(trimws(p), "=", fixed = TRUE)[[1]]
+      val <- if (has_factor) suppressWarnings(as.numeric(kv[2])) else 100
+      if (length(kv) != 1 + has_factor || !nzchar(kv[1]) || is.na(val) ||
+        val == 0 || abs(val) > 100) {
+        stop(
+          "bad --weights entry: ", p,
+          " (NAME or NAME=factor, the factor -100 to 100 and not 0)"
+        )
+      }
+      w[kv[1]] <- val
+    }
   }
-  if (!is.null(opt$factors) && !length(weights)) {
-    stop("--factors needs --weights")
+  weights <- names(w)
+  if (is.null(weights)) weights <- character(0)
+  factors <- unname(w)
+
+  # includes and excludes: "default", "none" -> character(0), or layer names
+  # (a repeated name is kept once)
+  layer_names <- function(name) {
+    val <- opt[[name]]
+    if (val %in% c("default", "none")) {
+      return(if (val == "none") character(0) else val)
+    }
+    out <- trimws(strsplit(val, ",")[[1]])
+    if (!length(out) || any(!nzchar(out)) ||
+      any(out %in% c("default", "none"))) {
+      stop(
+        "--", name, " must be default, none, or comma-separated layer names"
+      )
+    }
+    unique(out)
   }
-  factors <- if (!is.null(opt$factors)) {
-    suppressWarnings(as.numeric(strsplit(opt$factors, ",")[[1]]))
-  } else {
-    100
-  }
-  if (length(factors) == 1) factors <- rep(factors, length(weights))
-  if (length(factors) != length(weights) || anyNA(factors) ||
-    any(factors == 0 | abs(factors) > 100)) {
-    stop(
-      "--factors must be one value, or one per weight, each -100 to 100 ",
-      "and not 0"
-    )
-  }
-  if (!two_stage && length(weights)) {
-    stop("--formulation=single needs no --weights")
+  includes <- layer_names("includes")
+  excludes <- layer_names("excludes")
+  # (no overlap without includes or excludes)
+  if (opt$override_includes &&
+    (!length(includes) || !length(excludes))) {
+    stop("--override_includes needs includes and excludes (not none)")
   }
 
-  # paths: the input data is never written to, so out_dir and cache_dir must
-  # be outside data_dir
+  # combinations: refuse arguments that would be ignored
+  given <- function(names) {
+    names[!vapply(names, function(n) is.null(opt[[n]]), logical(1))]
+  }
+  refuse <- function(names, why) {
+    if (length(names)) stop(paste0("--", names, collapse = ", "), " ", why)
+  }
+  if (two_stage) {
+    refuse(
+      given(c("penalty", "start_solution")), "can't be used with two_stage"
+    )
+    # (wheretowork skips the clustering solve below 1e-5)
+    clustering <- !is.null(boundary_gap) && boundary_gap >= 1e-5
+    if (!clustering) {
+      refuse(
+        given(c("gurobi_2", "gap_2", "time_limit_2")),
+        "need --boundary_gap above 0 (no clustering solve without it)"
+      )
+    }
+  } else {
+    refuse(
+      given(c(
+        "boundary_gap", "weights", "budget", "gurobi_2", "gap_1",
+        "time_limit_1", "cache_dir"
+      )),
+      "can't be used with --formulation=single"
+    )
+  }
+  # defaults, and NULL for values the formulation doesn't use
+  if (two_stage) {
+    if (is.null(boundary_gap)) boundary_gap <- 0
+    if (!clustering) gap_2 <- NULL
+  } else {
+    if (is.null(penalty)) penalty <- 0.25
+    gap_1 <- NULL
+  }
+
+  # paths
   if (is.null(opt$data_dir)) stop("--data_dir is required")
   if (!dir.exists(opt$data_dir)) stop("data_dir not found: ", opt$data_dir)
   data_dir <- normalizePath(opt$data_dir, "/")
-  if (is.null(opt$out_dir)) stop("--out_dir is required (outside data_dir)")
-  inside_data <- function(p) {
-    p == data_dir || startsWith(p, paste0(data_dir, "/"))
-  }
+  if (is.null(opt$out_dir)) stop("--out_dir is required")
   out_dir <- normalizePath(opt$out_dir, "/", mustWork = FALSE)
-  if (inside_data(out_dir)) stop("--out_dir must be outside data_dir")
   cache_dir <- NULL
   if (!is.null(opt$cache_dir)) {
     cache_dir <- normalizePath(opt$cache_dir, "/", mustWork = FALSE)
-    if (inside_data(cache_dir)) stop("--cache_dir must be outside data_dir")
   }
-  start <- NULL
-  if (!is.null(opt$start)) {
-    if (!file.exists(opt$start)) stop("start not found: ", opt$start)
-    start <- normalizePath(opt$start, "/")
+  start_solution <- NULL
+  if (!is.null(opt$start_solution)) {
+    if (!file.exists(opt$start_solution)) {
+      stop("start_solution not found: ", opt$start_solution)
+    }
+    start_solution <- normalizePath(opt$start_solution, "/")
   }
 
   list(
     data_dir = data_dir, out_dir = out_dir,
-    formulation = opt$formulation, goal = goal,
+    formulation = opt$formulation,
+    goals = goals, goal_overrides = goal_overrides,
     boundary_gap = boundary_gap, penalty = penalty,
     weights = weights, factors = factors,
+    includes = includes, excludes = excludes,
+    override_includes = opt$override_includes,
     threads = threads, budget = budget, gurobi_2 = gurobi_2,
     gap_1 = gap_1, gap_2 = gap_2,
     time_limit_1 = time_limit_1, time_limit_2 = time_limit_2,
-    cache_dir = cache_dir, start = start
+    cache_dir = cache_dir, start_solution = start_solution
   )
+}
+
+# Read a --config YAML file into the values parse_args() would get from the
+# command line: scalars as they are, lists of names joined with ",", and
+# mappings as NAME=value joined with ",". Relative paths are made relative
+# to the file's folder.
+#
+# path: the YAML file
+# keys: the options' names (the keys allowed)
+#
+# Returns a named list of option values.
+read_config <- function(path, keys) {
+  if (!file.exists(path)) stop("config not found: ", path)
+  x <- yaml::read_yaml(path)
+  if (is.null(x)) {
+    return(list())
+  }
+  if (!is.list(x) || is.null(names(x)) || any(!nzchar(names(x)))) {
+    stop("config must be a mapping of option names to values: ", path)
+  }
+  unknown <- setdiff(names(x), keys)
+  if (length(unknown)) {
+    stop("unknown settings in config: ", paste(unknown, collapse = ", "))
+  }
+  base <- dirname(normalizePath(path, "/"))
+  numbers <- c(
+    "boundary_gap", "penalty", "budget", "threads", "gap_1", "gap_2",
+    "time_limit_1", "time_limit_2"
+  )
+  paths <- c("data_dir", "out_dir", "cache_dir", "start_solution")
+  pairs <- c("goal_overrides", "weights", "gurobi_2")
+  lists <- c("weights", "includes", "excludes")
+  out <- list()
+  for (name in names(x)) {
+    val <- x[[name]]
+    fail <- function(what) stop("config ", name, ": ", what)
+    scalar <- !is.list(val) && length(val) == 1 && is.null(names(val))
+    if (is.null(val)) fail("has no value")
+    if (name == "override_includes") {
+      if (!scalar || !is.logical(val) || is.na(val)) {
+        fail("must be true or false")
+      }
+    } else if (name %in% numbers) {
+      if (!scalar || !is.numeric(val)) fail("must be a number")
+    } else if (scalar) {
+      val <- as.character(val)
+      if (name %in% paths) {
+        val <- path.expand(val)
+        if (!grepl("^([A-Za-z]:)?[/\\\\]", val)) val <- file.path(base, val)
+      }
+    } else if (name %in% pairs && is.list(val) && !is.null(names(val))) {
+      ok <- vapply(
+        val, function(v) !is.list(v) && length(v) == 1, logical(1)
+      )
+      if (!all(ok) || any(!nzchar(names(val)))) {
+        fail("must map names to single values")
+      }
+      val <- paste0(names(val), "=", unlist(val), collapse = ",")
+    } else if (name %in% lists && !is.list(val) && is.character(val)) {
+      val <- paste(val, collapse = ",")
+    } else {
+      fail(if (name %in% pairs && name %in% lists) {
+        "must be a value, a list of names or a mapping"
+      } else if (name %in% pairs) {
+        "must be a value or a mapping"
+      } else if (name %in% lists) {
+        "must be a value or a list of names"
+      } else {
+        "must be a single value"
+      })
+    }
+    out[[name]] <- val
+  }
+  out
 }

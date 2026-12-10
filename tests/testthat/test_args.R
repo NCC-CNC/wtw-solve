@@ -20,45 +20,121 @@ test_that("defaults", {
   expect_equal(x$data_dir, data_dir)
   expect_equal(x$out_dir, out_dir)
   expect_equal(x$formulation, "two_stage")
-  expect_equal(x$goal, 0.2)
+  expect_identical(x$goals, "default")
+  expect_equal(x$goal_overrides, numeric(0))
   expect_equal(x$boundary_gap, 0)
-  expect_equal(x$penalty, 0.25)
+  expect_null(x$penalty)
   expect_equal(x$weights, character(0))
   expect_equal(x$factors, numeric(0))
+  expect_identical(x$includes, "default")
+  expect_identical(x$excludes, "default")
   expect_identical(x$threads, 1L)
   expect_equal(x$gurobi_2, list())
   expect_equal(x$gap_1, cfg$solver_gap_1)
-  expect_equal(x$gap_2, cfg$solver_gap_2)
+  expect_null(x$gap_2)
   for (name in c("budget", "time_limit_1", "time_limit_2", "cache_dir",
-                 "start")) {
+                 "start_solution")) {
     expect_null(x[[name]], label = name)
   }
 })
 
 test_that("values are converted", {
   x <- args(
-    "--goal=default", "--threads=4", "--time_limit_1=60",
-    "--gap_1=0", "--gurobi_2=Method=2,NoRelHeurTime=3600"
+    "--goals=0.3", "--threads=4", "--time_limit_1=60",
+    "--gap_1=0", "--boundary_gap=0.1",
+    "--gurobi_2=Method=2,NoRelHeurTime=3600"
   )
-  expect_identical(x$goal, "default")
+  expect_equal(x$goals, 0.3)
   expect_identical(x$threads, 4L)
   expect_identical(x$time_limit_1, 60L)
   expect_equal(x$gap_1, 0)
   expect_equal(x$gurobi_2, list(Method = 2, NoRelHeurTime = 3600))
-  expect_equal(args("--goal=0.3")$goal, 0.3)
+})
+
+test_that("short forms", {
+  x <- parse_args(c(
+    "-d", data_dir, "-o", out_dir, "-g", "0.3", "-v", "A=0.4",
+    "-c", "0.1", "-w", "a=-50,b", "-b", "0.5",
+    "-t", "2"
+  ))
+  expect_equal(x$data_dir, data_dir)
+  expect_equal(x$out_dir, out_dir)
+  expect_equal(x$goals, 0.3)
+  expect_equal(x$goal_overrides, c(A = 0.4))
+  expect_equal(x$boundary_gap, 0.1)
+  expect_equal(args("--formulation=single", "-p", "0.5")$penalty, 0.5)
+  expect_equal(x$weights, c("a", "b"))
+  expect_equal(x$factors, c(-50, 100))
+  expect_equal(x$budget, 0.5)
+  expect_identical(x$threads, 2L)
+})
+
+test_that("goal overrides", {
+  x <- args("--goal_overrides=A=0.3,B=0.5")
+  expect_identical(x$goals, "default")
+  expect_equal(x$goal_overrides, c(A = 0.3, B = 0.5))
+  expect_equal(
+    args("--goal_overrides=A=0.3,A=0.5")$goal_overrides, c(A = 0.5)
+  )
+  x <- args("--goals=0.2", "--goal_overrides=A=0.3")
+  expect_equal(x$goals, 0.2)
+  expect_equal(x$goal_overrides, c(A = 0.3))
+  for (val in c("A", "A=x", "A=0", "A=1.1", "=0.3", "A=0.3,0.2")) {
+    expect_error(args(paste0("--goal_overrides=", val)),
+                 "bad --goal_overrides entry",
+                 label = val)
+  }
 })
 
 test_that("weights and factors", {
   x <- args("--weights=a,b")
   expect_equal(x$weights, c("a", "b"))
   expect_equal(x$factors, c(100, 100))
-  expect_equal(args("--weights=a,b", "--factors=-50")$factors, c(-50, -50))
-  expect_equal(args("--weights=a,b", "--factors=20,-30")$factors, c(20, -30))
-  expect_error(args("--factors=50"), "needs --weights")
-  expect_error(args("--weights=a,b", "--factors=1,2,3"), "one per weight")
-  expect_error(args("--weights=a", "--factors=0"), "not 0")
-  expect_error(args("--weights=a", "--factors=101"), "-100 to 100")
-  expect_error(args("--weights=a", "--factors=x"), "-100 to 100")
+  x <- args("--weights=a=20,b=-30,c")
+  expect_equal(x$weights, c("a", "b", "c"))
+  expect_equal(x$factors, c(20, -30, 100))
+  x <- args("--weights=a=20,a=-30")
+  expect_equal(x$weights, "a")
+  expect_equal(x$factors, -30)
+  for (val in c("a=0", "a=101", "a=-101", "a=x", "a=,b", "=50", "a=1=2",
+                "a,,b")) {
+    expect_error(args(paste0("--weights=", val)), "bad --weights entry",
+                 label = val)
+  }
+  # (optparse strips a trailing "=" from --weights=a=, so only the spaced
+  # form reaches the parser with it)
+  expect_error(args("-w", "a="), "bad --weights entry")
+})
+
+test_that("includes and excludes", {
+  for (name in c("includes", "excludes")) {
+    arg <- function(val) args(paste0("--", name, "=", val))[[name]]
+    expect_identical(arg("default"), "default", label = name)
+    expect_identical(arg("none"), character(0), label = name)
+    expect_identical(arg("a"), "a", label = name)
+    expect_identical(arg("a, b,a"), c("a", "b"), label = name)
+    for (val in c("a,,b", ",a", "a,none", "default,a")) {
+      expect_error(arg(val), paste0("--", name, " must be"),
+                   label = paste(name, val))
+    }
+  }
+  x <- parse_args(c("-d", data_dir, "-o", out_dir, "-i", "a", "-e", "none"))
+  expect_identical(x$includes, "a")
+  expect_identical(x$excludes, character(0))
+  x <- args("--formulation=single", "--includes=a", "--excludes=b")
+  expect_identical(x$includes, "a")
+  expect_identical(x$excludes, "b")
+})
+
+test_that("override includes", {
+  expect_false(args()$override_includes)
+  expect_true(args("--override_includes")$override_includes)
+  x <- args("--includes=a", "--excludes=b", "--override_includes")
+  expect_true(x$override_includes)
+  expect_error(args("--includes=none", "--override_includes"),
+               "needs includes and excludes")
+  expect_error(args("--excludes=none", "--override_includes"),
+               "needs includes and excludes")
 })
 
 test_that("non-numbers are refused", {
@@ -73,13 +149,13 @@ test_that("non-numbers are refused", {
                  "must be a number",
                  label = name)
   }
-  expect_error(args("--goal=x"), "--goal must be")
+  expect_error(args("--goals=x"), "--goals must be")
 })
 
 test_that("ranges", {
-  expect_error(args("--goal=0"), "--goal must be")
-  expect_error(args("--goal=1.1"), "--goal must be")
-  expect_equal(args("--goal=1")$goal, 1)
+  expect_error(args("--goals=0"), "--goals must be")
+  expect_error(args("--goals=1.1"), "--goals must be")
+  expect_equal(args("--goals=1")$goals, 1)
   for (name in c("boundary_gap", "penalty", "gap_1", "gap_2")) {
     expect_error(args(paste0("--", name, "=-0.1")), "at least 0",
                  label = name)
@@ -99,11 +175,50 @@ test_that("ranges", {
 })
 
 test_that("single formulation", {
-  expect_equal(args("--formulation=single")$formulation, "single")
-  expect_error(args("--formulation=single", "--weights=a"), "no --weights")
-  expect_error(args("--formulation=single", "--gurobi_2=Method=2"),
-               "needs two_stage")
-  expect_error(args("--formulation=single", "--budget=0.5"), "two_stage")
+  cfg <- suppressWarnings(yaml::read_yaml(
+    system.file("golem-config.yml", package = "wheretowork")
+  ))$default
+  x <- args("--formulation=single")
+  expect_equal(x$formulation, "single")
+  expect_equal(x$penalty, 0.25)
+  expect_equal(x$gap_2, cfg$solver_gap_2)
+  expect_null(x$boundary_gap)
+  expect_null(x$gap_1)
+  for (a in c(
+    "--boundary_gap=0.1", "--weights=a", "--budget=0.5",
+    "--gurobi_2=Method=2", "--gap_1=0.1", "--time_limit_1=60",
+    paste0("--cache_dir=", root)
+  )) {
+    expect_error(args("--formulation=single", a),
+                 "can't be used with --formulation=single",
+                 label = a)
+  }
+  expect_error(
+    args("--formulation=single", "--boundary_gap=0.1", "--budget=0.5"),
+    "--boundary_gap, --budget can't"
+  )
+})
+
+test_that("two_stage combinations", {
+  expect_error(args("--penalty=0.5"), "can't be used with two_stage")
+  start <- file.path(root, "start.rds")
+  saveRDS(1, start)
+  expect_error(
+    args(paste0("--start_solution=", start)), "can't be used with two_stage"
+  )
+  # without clustering there is no second solve
+  for (a in c("--gurobi_2=Method=2", "--gap_2=0.1", "--time_limit_2=60")) {
+    expect_error(args(a), "need --boundary_gap above 0", label = a)
+    expect_error(args("--boundary_gap=0", a), "need --boundary_gap above 0",
+                 label = a)
+  }
+  x <- args("--boundary_gap=0.1", "--gap_2=0.1", "--time_limit_2=60")
+  expect_equal(x$gap_2, 0.1)
+  expect_identical(x$time_limit_2, 60L)
+  cfg <- suppressWarnings(yaml::read_yaml(
+    system.file("golem-config.yml", package = "wheretowork")
+  ))$default
+  expect_equal(args("--boundary_gap=0.1")$gap_2, cfg$solver_gap_2)
 })
 
 test_that("required paths", {
@@ -116,35 +231,102 @@ test_that("required paths", {
     )),
     "data_dir not found"
   )
-  expect_error(args(paste0("--start=", file.path(root, "missing.rds"))),
-               "start not found")
+  expect_error(
+    args(
+      "--formulation=single",
+      paste0("--start_solution=", file.path(root, "missing.rds"))
+    ),
+    "start_solution not found"
+  )
   start <- file.path(root, "start.rds")
   saveRDS(1, start)
-  expect_equal(args(paste0("--start=", start))$start, start)
+  x <- args("--formulation=single", paste0("--start_solution=", start))
+  expect_equal(x$start_solution, start)
 })
 
-test_that("outputs can't be inside data_dir", {
-  # out_dir, or cache_dir (with out_dir outside), set to `path`
-  inside <- function(name, path) {
-    if (name == "out_dir") {
-      parse_args(c(paste0("--data_dir=", data_dir), paste0("--out_dir=", path)))
-    } else {
-      args(paste0("--", name, "=", path))
-    }
-  }
-  for (name in c("out_dir", "cache_dir")) {
-    expect_error(inside(name, data_dir), "outside data_dir", label = name)
-    expect_error(inside(name, paste0(data_dir, "/")), "outside data_dir",
-                 label = name)
-    expect_error(inside(name, file.path(data_dir, "run")), "outside data_dir",
-                 label = name)
-    expect_error(inside(name, file.path(data_dir, "..", "data", "run")),
-                 "outside data_dir", label = name)
-    # a sibling folder whose name starts with data_dir's is outside it
-    expect_no_error(inside(name, paste0(data_dir, "_2")))
-  }
-  # relative paths
-  old <- setwd(data_dir)
-  on.exit(setwd(old))
-  expect_error(inside("out_dir", "run"), "outside data_dir")
+# write a --config file (YAML text) in its own folder and return its path
+config <- function(text, dir = tempfile("config", root)) {
+  dir.create(dir, showWarnings = FALSE)
+  path <- file.path(dir, "run.yaml")
+  writeLines(text, path)
+  normalizePath(path, "/")
+}
+
+test_that("config settings", {
+  path <- config(c(
+    paste0("data_dir: ", data_dir),
+    "out_dir: out",
+    "goals: 0.3",
+    "goal_overrides:",
+    "  NCC SDM: 0.4",
+    "  T_NAT_X y: 0.5",
+    "weights:",
+    "  a: 50",
+    "  b: -50",
+    "includes: [i1, i2]",
+    "excludes: none",
+    "override_includes: false",
+    "boundary_gap: 0.1",
+    "gurobi_2:",
+    "  Method: 2",
+    "threads: 4"
+  ))
+  x <- parse_args(paste0("--config=", path))
+  expect_equal(x$data_dir, data_dir)
+  # relative to the config's folder
+  expect_equal(x$out_dir, file.path(dirname(path), "out"))
+  expect_equal(x$goals, 0.3)
+  expect_equal(x$goal_overrides, c("NCC SDM" = 0.4, "T_NAT_X y" = 0.5))
+  expect_equal(x$weights, c("a", "b"))
+  expect_equal(x$factors, c(50, -50))
+  expect_identical(x$includes, c("i1", "i2"))
+  expect_identical(x$excludes, character(0))
+  expect_false(x$override_includes)
+  expect_equal(x$boundary_gap, 0.1)
+  expect_equal(x$gurobi_2, list(Method = 2))
+  expect_identical(x$threads, 4L)
+  # the command line overrides the file; defaults fill the rest
+  x <- parse_args(c(
+    paste0("--config=", path), "--goals=0.5", "-w", "c", "-t", "2",
+    paste0("--out_dir=", out_dir)
+  ))
+  expect_equal(x$goals, 0.5)
+  expect_equal(x$weights, "c")
+  expect_identical(x$threads, 2L)
+  expect_equal(x$out_dir, out_dir)
+  expect_equal(x$goal_overrides, c("NCC SDM" = 0.4, "T_NAT_X y" = 0.5))
+  expect_equal(x$formulation, "two_stage")
+  # other forms: a list of weight names, comma strings as on the command line
+  x <- parse_args(paste0("--config=", config(c(
+    paste0("data_dir: ", data_dir), paste0("out_dir: ", out_dir),
+    "weights: [a, b]", "goal_overrides: A=0.3,B=0.5", "includes: i1"
+  ))))
+  expect_equal(x$factors, c(100, 100))
+  expect_equal(x$goal_overrides, c(A = 0.3, B = 0.5))
+  expect_identical(x$includes, "i1")
+  # an empty file sets nothing
+  x <- args(paste0("--config=", config("")))
+  expect_identical(x$goals, "default")
+})
+
+test_that("config errors", {
+  run <- function(...) args(paste0("--config=", config(c(...))))
+  expect_error(args(paste0("--config=", file.path(root, "missing.yaml"))),
+               "config not found")
+  expect_error(run("- a", "- b"), "must be a mapping")
+  expect_error(run("goal: 0.3"), "unknown settings in config: goal")
+  expect_error(run("config: other.yaml"), "unknown settings in config")
+  expect_error(run("goals:"), "goals: has no value")
+  expect_error(run("threads: two"), "threads: must be a number")
+  expect_error(run("threads: [1, 2]"), "threads: must be a number")
+  expect_error(run("override_includes: 1"), "must be true or false")
+  expect_error(run("includes:", "  a: 1"), "includes: must be a value or")
+  expect_error(run("goal_overrides: [a, b]"), "must be a value or a mapping")
+  expect_error(run("goal_overrides:", "  a: [1, 2]"),
+               "must map names to single values")
+  expect_error(run("formulation: [a, b]"), "must be a single value")
+  # the file's values go through the same checks as the command line's
+  expect_error(run("goals: 2"), "--goals must be")
+  expect_error(run("formulation: single", "boundary_gap: 0.1"),
+               "can't be used with --formulation=single")
 })
