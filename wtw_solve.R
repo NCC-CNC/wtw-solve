@@ -31,3 +31,7 @@ for (f in list.files(file.path(script_dir, "R"), "\\.R$", full.names = TRUE)) {
 
 # Parse script arguments ------------------------------------------------------
 opt <- parse_args(commandArgs(TRUE))
+
+# Read and check input data ---------------------------------------------------
+inputs <- read_data_dir(opt$data_dir)
+check_layer_names(opt, inputs$layers)

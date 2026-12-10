@@ -6,8 +6,9 @@ The script reads one copy of a project's sparse inputs (wtw-data-prep2 with
 many runs with different settings can share the same data, nationally
 included.
 
-**Status:** in development. The script checks Gurobi and parses its
-settings; the solve itself is not written yet.
+**Status:** in development. The script checks Gurobi, parses its
+settings and checks the input data and layer names; the solve itself is not
+written yet.
 
 ## Requirements
 
@@ -60,7 +61,11 @@ Rscript wtw_solve.R --config=examples/config.yaml --boundary_gap=0.2
 Options that the chosen formulation would ignore are refused, e.g.
 `--penalty` with `two_stage`, or `--gap_2` without clustering. Layer and
 theme names are as in the project's `layers.csv` (`name` and `theme`
-columns). On the command line, quote values with names that have spaces:
+columns), and are checked against it by type before solving: goal
+overrides name theme layers or themes, and weights, includes and excludes
+name layers of that type. `--override_includes` is refused when the project
+has no include or exclude layers. On the command line, quote values with
+names that have spaces:
 
 ```
 Rscript wtw_solve.R -d DIR -o DIR -v "NCC SDM=0.3,T_NAT_NCC_SDM_Accipiter cooperii=0.5"
