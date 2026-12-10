@@ -15,13 +15,13 @@
 # gurobi_2, gap_1, time_limit_1 and cache_dir.
 #
 # Returns a named list of typed values. Unset optional values are NULL
-# (budget, time_limit_1, time_limit_2, cache_dir, start_solution), as are
-# values the formulation doesn't use (two_stage: penalty, and gap_2 without
-# clustering; single: boundary_gap, gap_1). goals is
+# (budget, time_limit_1, time_limit_2, cache_dir, start_solution, logfile),
+# as are values the formulation doesn't use (two_stage: penalty, and gap_2
+# without clustering; single: boundary_gap, gap_1). goals is
 # "default" or a number; goal_overrides is a named numeric vector of
 # layer or theme goals (empty when none). includes and excludes are "default"
 # (all of the project's) or a character vector of layer names (empty for
-# none); override_includes is TRUE or FALSE. Paths are absolute.
+# none); override_includes and quiet are TRUE or FALSE. Paths are absolute.
 parse_args <- function(args) {
   option <- optparse::make_option
   parser <- optparse::OptionParser(
@@ -199,6 +199,21 @@ parse_args <- function(args) {
         type = "character",
         help = paste("single only: Path to a .rds of a solution vector to",
         "warm-start from")
+      ),
+      option(c("-l", "--logfile"),
+        type = "character",
+        help = paste(
+          "Path of a log file for this run: the script's messages and",
+          "Gurobi's log, written whether or not --quiet is given. Replaced",
+          "if it exists; its folder is created if missing [default: none]"
+        )
+      ),
+      option(c("-q", "--quiet"),
+        action = "store_true",
+        help = paste(
+          "Print nothing but errors to the console (no script messages or",
+          "Gurobi log). --logfile is still written"
+        )
       )
     )
   )
@@ -218,7 +233,8 @@ parse_args <- function(args) {
   cli$config <- NULL
   defaults <- list(
     formulation = "two_stage", goals = "default", includes = "default",
-    excludes = "default", threads = 1, override_includes = FALSE
+    excludes = "default", threads = 1, override_includes = FALSE,
+    quiet = FALSE
   )
   opt <- utils::modifyList(utils::modifyList(defaults, from_file), cli)
 
@@ -419,6 +435,10 @@ parse_args <- function(args) {
     }
     start_solution <- normalizePath(opt$start_solution, "/")
   }
+  logfile <- NULL
+  if (!is.null(opt$logfile)) {
+    logfile <- normalizePath(opt$logfile, "/", mustWork = FALSE)
+  }
 
   list(
     data_dir = data_dir, out_dir = out_dir,
@@ -431,7 +451,8 @@ parse_args <- function(args) {
     threads = threads, budget = budget, gurobi_2 = gurobi_2,
     gap_1 = gap_1, gap_2 = gap_2,
     time_limit_1 = time_limit_1, time_limit_2 = time_limit_2,
-    cache_dir = cache_dir, start_solution = start_solution
+    cache_dir = cache_dir, start_solution = start_solution,
+    logfile = logfile, quiet = opt$quiet
   )
 }
 
@@ -462,7 +483,7 @@ read_config <- function(path, keys) {
     "boundary_gap", "penalty", "budget", "threads", "gap_1", "gap_2",
     "time_limit_1", "time_limit_2"
   )
-  paths <- c("data_dir", "out_dir", "cache_dir", "start_solution")
+  paths <- c("data_dir", "out_dir", "cache_dir", "start_solution", "logfile")
   pairs <- c("goal_overrides", "weights", "gurobi_2")
   lists <- c("weights", "includes", "excludes")
   out <- list()
@@ -471,7 +492,7 @@ read_config <- function(path, keys) {
     fail <- function(what) stop("config ", name, ": ", what)
     scalar <- !is.list(val) && length(val) == 1 && is.null(names(val))
     if (is.null(val)) fail("has no value")
-    if (name == "override_includes") {
+    if (name %in% c("override_includes", "quiet")) {
       if (!scalar || !is.logical(val) || is.na(val)) {
         fail("must be true or false")
       }

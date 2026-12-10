@@ -32,6 +32,19 @@ for (f in list.files(file.path(script_dir, "R"), "\\.R$", full.names = TRUE)) {
 # Parse script arguments ------------------------------------------------------
 opt <- parse_args(commandArgs(TRUE))
 
+# Start the log ---------------------------------------------------------------
+start_log(opt)
+log_msg(
+  opt, "start: host ", Sys.info()[["nodename"]], " | pid ", Sys.getpid()
+)
+log_settings(opt)
+
 # Read and check input data ---------------------------------------------------
+t0 <- Sys.time()
 inputs <- read_data_dir(opt$data_dir)
 check_layer_names(opt, inputs$layers)
+log_msg(
+  opt, "data_dir checked: ", nrow(inputs$groups), " groups, ",
+  nrow(inputs$layers), " layers | ",
+  round(as.numeric(Sys.time() - t0, units = "secs"), 1), " s"
+)

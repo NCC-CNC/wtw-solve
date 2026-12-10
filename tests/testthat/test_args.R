@@ -33,9 +33,10 @@ test_that("defaults", {
   expect_equal(x$gap_1, cfg$solver_gap_1)
   expect_null(x$gap_2)
   for (name in c("budget", "time_limit_1", "time_limit_2", "cache_dir",
-                 "start_solution")) {
+                 "start_solution", "logfile")) {
     expect_null(x[[name]], label = name)
   }
+  expect_false(x$quiet)
 })
 
 test_that("values are converted", {
@@ -135,6 +136,20 @@ test_that("override includes", {
                "needs includes and excludes")
   expect_error(args("--excludes=none", "--override_includes"),
                "needs includes and excludes")
+})
+
+test_that("logfile and quiet", {
+  log <- file.path(root, "logs", "run.log")
+  x <- args(paste0("--logfile=", log), "--quiet")
+  expect_equal(x$logfile, log)
+  expect_true(x$quiet)
+  x <- args("-l", log, "-q")
+  expect_equal(x$logfile, log)
+  expect_true(x$quiet)
+  # made absolute
+  old_wd <- setwd(root)
+  on.exit(setwd(old_wd))
+  expect_equal(args("--logfile=run.log")$logfile, file.path(root, "run.log"))
 })
 
 test_that("non-numbers are refused", {
@@ -269,7 +284,9 @@ test_that("config settings", {
     "boundary_gap: 0.1",
     "gurobi_2:",
     "  Method: 2",
-    "threads: 4"
+    "threads: 4",
+    "logfile: run.log",
+    "quiet: true"
   ))
   x <- parse_args(paste0("--config=", path))
   expect_equal(x$data_dir, data_dir)
@@ -285,6 +302,8 @@ test_that("config settings", {
   expect_equal(x$boundary_gap, 0.1)
   expect_equal(x$gurobi_2, list(Method = 2))
   expect_identical(x$threads, 4L)
+  expect_equal(x$logfile, file.path(dirname(path), "run.log"))
+  expect_true(x$quiet)
   # the command line overrides the file; defaults fill the rest
   x <- parse_args(c(
     paste0("--config=", path), "--goals=0.5", "-w", "c", "-t", "2",
@@ -320,6 +339,7 @@ test_that("config errors", {
   expect_error(run("threads: two"), "threads: must be a number")
   expect_error(run("threads: [1, 2]"), "threads: must be a number")
   expect_error(run("override_includes: 1"), "must be true or false")
+  expect_error(run("quiet: yes please"), "must be true or false")
   expect_error(run("includes:", "  a: 1"), "includes: must be a value or")
   expect_error(run("goal_overrides: [a, b]"), "must be a value or a mapping")
   expect_error(run("goal_overrides:", "  a: [1, 2]"),

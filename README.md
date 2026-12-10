@@ -57,6 +57,8 @@ Rscript wtw_solve.R --config=examples/config.yaml --boundary_gap=0.2
 | `--gurobi_2` | | Extra Gurobi parameters for the clustering solve |
 | `--cache_dir` | | `two_stage` only: cache the first solve between runs |
 | `--start_solution` | | `single` only: a solution `.rds` to warm-start from |
+| `--logfile` | `-l` | Log file path: the script's messages and Gurobi's log (replaced if it exists) |
+| `--quiet` | `-q` | Print only errors to the console; `--logfile` is still written |
 
 Options that the chosen formulation would ignore are refused, e.g.
 `--penalty` with `two_stage`, or `--gap_2` without clustering. Layer and
@@ -73,6 +75,12 @@ Rscript wtw_solve.R -d DIR -o DIR -v "NCC SDM=0.3,T_NAT_NCC_SDM_Accipiter cooper
 
 `--formulation=single`, `--penalty` and `--start_solution` have barely been
 tested and may be dropped.
+
+Progress messages start with the date and time, e.g.
+`2026-12-10 14:03:22  data_dir checked: 21 groups, 1570 layers | 0.1 s`. The
+first lines give the host, process id and every setting. Gurobi's log is not
+yet written to `--logfile`, or silenced by `--quiet`, as the solve isn't
+written yet.
 
 ## Settings file
 

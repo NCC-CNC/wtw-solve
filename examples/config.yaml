@@ -14,9 +14,9 @@
 # Required --------------------------------------------------------------------
 # The sparse project's wtw/ folder (written by wtw-data-prep2 with
 # output_format = "sparse"); never written to
-data_dir: C:/workspace/data/weston-wildfire/SWO_1km_data_prep_20261210/wtw
+data_dir: /data/national/wtw
 # Output folder for this run
-out_dir: C:/workspace/data/weston-wildfire/SWO_1km_data_prep_20261210/runs/example
+out_dir: /runs/example
 
 # Formulation -----------------------------------------------------------------
 # two_stage (as in WTW) or single (untested; see CLAUDE.md)
@@ -73,6 +73,12 @@ gurobi_2:
 
 # Other -----------------------------------------------------------------------
 # two_stage only: a folder to cache the first solve between runs
-# cache_dir: C:/workspace/data/weston-wildfire/SWO_1km_data_prep_20261210/cache
+# cache_dir: /runs/cache
 # single only: an .rds solution vector to warm-start from
-# start_solution: C:/workspace/data/weston-wildfire/SWO_1km_data_prep_20261210/runs/cost_only/solution.rds
+# start_solution: /runs/cost_only/solution.rds
+
+# Logging ---------------------------------------------------------------------
+# A log file of the script's messages and Gurobi's log (replaced if it exists)
+logfile: /runs/example/run.log
+# true: print only errors to the console (logfile is still written)
+quiet: false
