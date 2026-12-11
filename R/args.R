@@ -9,6 +9,9 @@
 # gap_1 and gap_2 default to solver_gap_1 and solver_gap_2 in the installed
 # wheretowork's golem-config.yml.
 #
+# --formulation=single is not implemented: its arguments are checked, then
+# parse_args() stops.
+#
 # Arguments the chosen formulation would ignore are refused: with two_stage,
 # penalty and start_solution, and without clustering (boundary_gap 0) gurobi_2,
 # gap_2 and time_limit_2; with single, boundary_gap, weights, budget,
@@ -443,6 +446,9 @@ parse_args <- function(args) {
   if (!is.null(opt$logfile)) {
     logfile <- normalizePath(opt$logfile, "/", mustWork = FALSE)
   }
+
+  # single is being tested outside this script, and may be dropped
+  if (!two_stage) stop("--formulation=single: Not implemented")
 
   list(
     data_dir = data_dir, out_dir = out_dir,

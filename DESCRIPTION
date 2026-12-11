@@ -1,6 +1,7 @@
 Type: project
 Description: Solve WTW prioritizations from wtw-data-prep2 sparse inputs.
 Imports:
+    cachem,
     constechr,
     gurobi,
     Matrix,

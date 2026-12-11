@@ -10,8 +10,9 @@ included.
 settings, checks the input data and layer names, and loads the matrices it
 will use (every theme layer, and the weights, includes and excludes chosen),
 checking each one as it is read, and builds the solve settings (theme goals
-with overrides applied, weight factors, includes, excludes and parameters);
-the solve itself is not written yet.
+with overrides applied, weight factors, includes, excludes and parameters),
+then solves with wheretowork's `min_set_result()` (or
+`min_shortfall_result()` with `--budget`). Outputs are not written yet.
 
 ## Requirements
 
@@ -76,14 +77,16 @@ names that have spaces:
 Rscript wtw_solve.R -d DIR -o DIR -v "NCC SDM=0.3,T_NAT_NCC_SDM_Accipiter cooperii=0.5"
 ```
 
-`--formulation=single`, `--penalty` and `--start_solution` have barely been
-tested and may be dropped.
+`--formulation=single` is not implemented: its options are checked, then
+the script stops. It, `--penalty` and `--start_solution` are being tested
+and may be dropped.
 
 Progress messages start with the date and time, e.g.
 `2026-12-10 14:03:22  data_dir checked: 21 sparse matrix files, 1570 layers | 0.1 s`. The
-first lines give the host, process id and every setting. Gurobi's log is not
-yet written to `--logfile`, or silenced by `--quiet`, as the solve isn't
-written yet.
+first lines give the host, process id and every setting. Gurobi's log goes
+to the console unless `--quiet`. With `--logfile`, it is also appended to
+that file when the solve ends (not as it runs), between the script's
+messages.
 
 ## Settings file
 

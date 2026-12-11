@@ -63,7 +63,9 @@ test_that("short forms", {
   expect_equal(x$goals, 0.3)
   expect_equal(x$goal_overrides, c(A = 0.4))
   expect_equal(x$boundary_gap, 0.1)
-  expect_equal(args("--formulation=single", "-p", "0.5")$penalty, 0.5)
+  expect_error(
+    args("--formulation=single", "-p", "0.5"), "single: Not implemented"
+  )
   expect_equal(x$weights, c("a", "b"))
   expect_equal(x$factors, c(-50, 100))
   expect_equal(x$budget, 0.5)
@@ -122,7 +124,7 @@ test_that("includes and excludes", {
   x <- parse_args(c("-d", data_dir, "-o", out_dir, "-i", "a", "-e", "none"))
   expect_identical(x$includes, "a")
   expect_identical(x$excludes, character(0))
-  x <- args("--formulation=single", "--includes=a", "--excludes=b")
+  x <- args("--includes=a", "--excludes=b")
   expect_identical(x$includes, "a")
   expect_identical(x$excludes, "b")
 })
@@ -190,15 +192,8 @@ test_that("ranges", {
 })
 
 test_that("single formulation", {
-  cfg <- suppressWarnings(yaml::read_yaml(
-    system.file("golem-config.yml", package = "wheretowork")
-  ))$default
-  x <- args("--formulation=single")
-  expect_equal(x$formulation, "single")
-  expect_equal(x$penalty, 0.25)
-  expect_equal(x$gap_2, cfg$solver_gap_2)
-  expect_null(x$boundary_gap)
-  expect_null(x$gap_1)
+  # its arguments are checked, then it stops
+  expect_error(args("--formulation=single"), "single: Not implemented")
   for (a in c(
     "--boundary_gap=0.1", "--weights=a", "--budget=0.5",
     "--gurobi_2=Method=2", "--gap_1=0.1", "--time_limit_1=60",
@@ -259,8 +254,10 @@ test_that("required paths", {
   )
   start <- file.path(root, "start.rds")
   saveRDS(1, start)
-  x <- args("--formulation=single", paste0("--start_solution=", start))
-  expect_equal(x$start_solution, start)
+  expect_error(
+    args("--formulation=single", paste0("--start_solution=", start)),
+    "single: Not implemented"
+  )
 })
 
 # write a --config file (YAML text) in its own folder and return its path

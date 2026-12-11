@@ -72,3 +72,13 @@ if (length(opt$goal_overrides)) {
     describe_overrides(inputs$layers, settings, opt$goal_overrides)
   )
 }
+
+# Solve -----------------------------------------------------------------------
+log_msg(opt, "solve started")
+t0 <- Sys.time()
+result <- solve_wtw(opt, data, settings)
+log_msg(
+  opt, "solved: ", sum(result$values), " of ", length(result$values),
+  " planning units selected | ",
+  round(as.numeric(Sys.time() - t0, units = "secs"), 1), " s"
+)
