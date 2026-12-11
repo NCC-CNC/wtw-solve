@@ -17,3 +17,10 @@ test_that("format_value", {
   expect_equal(format_value(c(A = 0.3, B = 0.5)), "A=0.3,B=0.5")
   expect_equal(format_value(TRUE), "TRUE")
 })
+
+test_that("parse_row_names", {
+  x <- matrix(1:4, 2, dimnames = list(c("a", "b"), NULL))
+  expect_equal(parse_row_names(x), c("a", "b"))
+  expect_identical(parse_row_names(matrix(0, 0, 2)), character(0))
+  expect_identical(parse_row_names(matrix(1:4, 2)), character(0))
+})

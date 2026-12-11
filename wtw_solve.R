@@ -58,3 +58,17 @@ log_msg(
   " excludes, ", length(data$pu_cells), " planning units | ",
   round(as.numeric(Sys.time() - t0, units = "secs"), 1), " s"
 )
+
+# Build settings --------------------------------------------------------------
+t0 <- Sys.time()
+settings <- build_settings(opt, inputs$layers, data)
+log_msg(
+  opt, "settings built: ", describe_settings(settings), " | ",
+  round(as.numeric(Sys.time() - t0, units = "secs"), 1), " s"
+)
+if (length(opt$goal_overrides)) {
+  log_msg(
+    opt, "goal overrides: ",
+    describe_overrides(inputs$layers, settings, opt$goal_overrides)
+  )
+}

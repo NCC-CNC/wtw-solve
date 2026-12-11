@@ -9,7 +9,9 @@ included.
 **Status:** in development. The script checks Gurobi, parses its
 settings, checks the input data and layer names, and loads the matrices it
 will use (every theme layer, and the weights, includes and excludes chosen),
-checking each one as it is read; the solve itself is not written yet.
+checking each one as it is read, and builds the solve settings (theme goals
+with overrides applied, weight factors, includes, excludes and parameters);
+the solve itself is not written yet.
 
 ## Requirements
 

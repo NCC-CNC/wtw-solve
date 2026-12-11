@@ -7,6 +7,7 @@ Imports:
     optparse,
     slam,
     terra,
+    tibble,
     wheretowork,
     yaml
 Suggests:

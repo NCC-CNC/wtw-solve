@@ -26,3 +26,14 @@ format_value <- function(x) {
   if (!is.null(names(x))) x <- paste0(names(x), "=", x)
   paste(x, collapse = ",")
 }
+
+# The row names of a matrix or data frame, always as a character vector.
+#
+# x: the matrix or data frame
+#
+# Returns rownames(x), or character(0) when it has none (as for a matrix with
+# no rows).
+parse_row_names <- function(x) {
+  out <- rownames(x)
+  if (is.null(out)) character(0) else out
+}
