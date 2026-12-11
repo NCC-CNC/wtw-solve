@@ -40,16 +40,8 @@ log_msg <- function(opt, ...) {
 # Returns the line invisibly.
 log_settings <- function(opt) {
   opt <- opt[!vapply(opt, is.null, logical(1))]
-  value <- function(x) {
-    if (!length(x)) {
-      return("none")
-    }
-    x <- unlist(x)
-    if (!is.null(names(x))) x <- paste0(names(x), "=", x)
-    paste(x, collapse = ",")
-  }
   log_msg(opt, "settings: ", paste(
-    names(opt), vapply(opt, value, character(1)),
+    names(opt), vapply(opt, format_value, character(1)),
     collapse = " | "
   ))
 }

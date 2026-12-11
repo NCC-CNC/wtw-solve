@@ -960,6 +960,46 @@
       "Maintainer": "Andrie de Vries <apdevries@gmail.com>",
       "Repository": "CRAN"
     },
+    "constechr": {
+      "Package": "constechr",
+      "Version": "0.7.0",
+      "Source": "GitHub",
+      "Title": "Shared Functions for Conservation Technology Tools",
+      "Authors@R": "c( person(\"Shaun\", \"Astbury\", , \"shaun.astbury@natureconservancy.ca\", role = c(\"aut\", \"cre\")), person(\"Nature Conservancy of Canada\", role = \"cph\") )",
+      "Description": "Functions shared by Conservation Technology (ConsTech) apps and pipelines to prepare and extract conservation data, such as aligning an area of interest to the national 1 km grid and extracting national data for it. Each function documents the method it uses, so results are consistent and repeatable across tools.",
+      "License": "GPL (>= 3)",
+      "URL": "https://ncc-cnc.github.io/constechr/, https://github.com/NCC-CNC/constechr",
+      "BugReports": "https://github.com/NCC-CNC/constechr/issues",
+      "Depends": [
+        "R (>= 4.4.0)"
+      ],
+      "Imports": [
+        "assertthat",
+        "cli (>= 3.6.0)",
+        "Matrix",
+        "sf",
+        "terra"
+      ],
+      "Suggests": [
+        "prioritizr",
+        "readxl",
+        "testthat (>= 3.0.0)",
+        "yaml"
+      ],
+      "Config/testthat/edition": "3",
+      "Encoding": "UTF-8",
+      "Language": "en-CA",
+      "Roxygen": "list(markdown = TRUE)",
+      "Config/roxygen2/version": "8.1.0",
+      "Author": "Shaun Astbury [aut, cre], Nature Conservancy of Canada [cph]",
+      "Maintainer": "Shaun Astbury <shaun.astbury@natureconservancy.ca>",
+      "RemoteType": "github",
+      "RemoteHost": "api.github.com",
+      "RemoteUsername": "NCC-CNC",
+      "RemoteRepo": "constechr",
+      "RemoteRef": "v0.7.0",
+      "RemoteSha": "35d7be57793728edca69eaba884b324fe2c77fb6"
+    },
     "cpp11": {
       "Package": "cpp11",
       "Version": "0.5.5",

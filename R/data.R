@@ -1,83 +1,24 @@
 # Read and check the sparse inputs in a wtw-data-prep2 wtw/ directory
-# (output_format = "sparse"; format described in constechr's
-# docs/design/02_sparse-wtw-inputs.md). The matrices are not read here.
+# (output_format = "sparse"), with constechr::read_wtw_sparse_project(),
+# which checks the files and layers.csv (see its help). The matrices are not
+# read here.
 #
 # data_dir: the wtw/ directory path
 #
-# Checks that the files the solve reads exist; that layers.csv has the
-# columns it uses; that every sparse matrix file in its file column exists;
-# that each sparse matrix file's rows are 1 to its number of layers (each
-# once); that layer names are unique; that layer types are theme, weight,
-# include or exclude; and that every theme layer's goal is a proportion in
-# (0, 1].
+# Also checks, as constechr leaves goals to the solving tool, that every
+# theme layer's goal is a proportion in (0, 1].
 #
-# Returns list(layers): layers.csv as a data frame (blank cells NA).
+# Returns list(layers): layers.csv as constechr::read_wtw_sparse_project()
+# returns it.
 read_data_dir <- function(data_dir) {
-  required <- c(
-    "layers.csv", "boundary.rds", "planning_units.tif", "pu_cells.rds"
-  )
-  missing <- required[!file.exists(file.path(data_dir, required))]
-  if (length(missing)) {
-    stop("missing from data_dir: ", paste(missing, collapse = ", "))
-  }
-  read <- function(file, columns) {
-    x <- utils::read.csv(
-      file.path(data_dir, file),
-      na.strings = "", stringsAsFactors = FALSE
-    )
-    missing <- setdiff(columns, names(x))
-    if (length(missing)) {
-      stop(file, " is missing columns: ", paste(missing, collapse = ", "))
-    }
-    x
-  }
-  layers <- read(
-    "layers.csv", c("file", "row", "name", "type", "theme", "goal")
-  )
-  # list the first few of many values
-  some <- function(x) {
-    x <- unique(x)
-    paste0(
-      paste(utils::head(x, 10), collapse = ", "),
-      if (length(x) > 10) paste0(", ... (", length(x), " in all)")
-    )
-  }
-
-  # sparse matrix files
-  files <- unique(layers$file)
-  missing <- files[!file.exists(file.path(data_dir, files))]
-  if (length(missing)) {
-    stop("sparse matrix files missing from data_dir: ", some(missing))
-  }
-  # row: the layer's matrix row, so 1 to n in a file of n layers
-  wrong <- files[vapply(files, function(f) {
-    r <- suppressWarnings(as.numeric(layers$row[layers$file == f]))
-    !identical(sort(r), as.numeric(seq_along(r)))
-  }, logical(1))]
-  if (length(wrong)) {
-    stop(
-      "layers.csv's rows aren't 1 to the sparse matrix file's number of ",
-      "layers, each once, for sparse matrix files: ", some(wrong)
-    )
-  }
-
-  # layers
-  dup <- layers$name[duplicated(layers$name)]
-  if (length(dup)) stop("layers.csv has repeated names: ", some(dup))
-  bad <- setdiff(layers$type, c("theme", "weight", "include", "exclude"))
-  if (length(bad)) {
-    stop(
-      "layers.csv has types other than theme, weight, include, exclude: ",
-      some(bad)
-    )
-  }
+  layers <- constechr::read_wtw_sparse_project(data_dir)
   themes <- layers$type == "theme"
-  goal <- suppressWarnings(as.numeric(layers$goal[themes]))
-  bad <- layers$name[themes][is.na(goal) | goal <= 0 | goal > 1]
-  if (length(bad)) {
+  goal <- layers$goal[themes]
+  invalid_goals <- layers$name[themes][is.na(goal) | goal <= 0 | goal > 1]
+  if (length(invalid_goals)) {
     stop(
       "layers.csv has theme layers whose goal isn't a proportion in ",
-      "(0, 1]: ", some(bad)
+      "(0, 1]: ", subset_values(invalid_goals)
     )
   }
 
@@ -96,43 +37,45 @@ read_data_dir <- function(data_dir) {
 #
 # Stops listing every name not found; returns NULL invisibly otherwise.
 check_layer_names <- function(opt, layers) {
-  of_type <- function(type) layers$name[layers$type == type]
   themes <- layers$type == "theme"
-  # names given ("default" is not a name) and the names allowed
-  given <- function(x) if (!identical(x, "default")) x
+  # names given and the names allowed
   checks <- list(
     list(
       "goal_overrides", names(opt$goal_overrides),
       c(layers$name[themes], layers$theme[themes]),
       "not theme layers or themes"
     ),
-    list("weights", opt$weights, of_type("weight"), "not weight layers"),
     list(
-      "includes", given(opt$includes), of_type("include"),
+      "weights", opt$weights, layers_of_type(layers, "weight"),
+      "not weight layers"
+    ),
+    list(
+      "includes", given_names(opt$includes), layers_of_type(layers, "include"),
       "not include layers"
     ),
     list(
-      "excludes", given(opt$excludes), of_type("exclude"),
+      "excludes", given_names(opt$excludes), layers_of_type(layers, "exclude"),
       "not exclude layers"
     )
   )
-  bad <- character(0)
+  errors <- character(0)
   for (ch in checks) {
     unknown <- setdiff(ch[[2]], ch[[3]])
     if (length(unknown)) {
-      bad <- c(bad, paste0(
+      errors <- c(errors, paste0(
         "--", ch[[1]], ", ", ch[[4]], " in layers.csv: ",
         paste(unknown, collapse = ", ")
       ))
     }
   }
-  if (length(bad)) stop(paste(bad, collapse = "\n"))
+  if (length(errors)) stop(paste(errors, collapse = "\n"))
 
   # (parse_args() refuses includes or excludes none)
   if (opt$override_includes) {
     for (type in c("include", "exclude")) {
-      if (identical(opt[[paste0(type, "s")]], "default") &&
-        !length(of_type(type))) {
+      value <- opt[[paste0(type, "s")]]
+      none <- !length(layers_of_type(layers, type))
+      if (identical(value, "default") && none) {
         stop(
           "--override_includes needs includes and excludes, and the ",
           "project has no ", type, " layers"
@@ -141,4 +84,63 @@ check_layer_names <- function(opt, layers) {
     }
   }
   invisible(NULL)
+}
+
+# Load the matrices and planning unit data for the solve, keeping only the
+# layers in use: every theme layer, the weights in --weights, and the
+# includes and excludes chosen (all of the project's for default).
+#
+# opt: parse_args()'s result
+# layers: read_data_dir()'s layers
+#
+# The matrices are loaded, and checked as they are read, by
+# constechr::load_wtw_sparse_matrices() (see its help); sparse matrix files
+# with no layer in use are not read.
+#
+# Returns list(theme, weight, include, exclude, boundary, pu_cells, area):
+# constechr::load_wtw_sparse_matrices()'s result (theme to exclude are
+# layers x planning units dgCMatrix, 0 rows when none are in use, in
+# layers.csv's file and row order; boundary is boundary.rds; pu_cells is
+# pu_cells.rds), plus area, each planning unit's area, from
+# planning_units.tif's cell size.
+load_data <- function(opt, layers) {
+  # the layers in use
+  used <- layers$type == "theme" |
+    chosen_layers(layers, opt$weights, "weight") |
+    chosen_layers(layers, opt$includes, "include") |
+    chosen_layers(layers, opt$excludes, "exclude")
+
+  out <- constechr::load_wtw_sparse_matrices(
+    opt$data_dir, layers,
+    names = layers$name[used]
+  )
+  pu <- terra::rast(file.path(opt$data_dir, "planning_units.tif"))
+  c(out, list(area = rep(prod(terra::res(pu)), length(out$pu_cells))))
+}
+
+# The names of the layers of one type.
+#
+# layers: read_data_dir()'s layers
+# type: theme, weight, include or exclude
+#
+# Returns a character vector.
+layers_of_type <- function(layers, type) layers$name[layers$type == type]
+
+# The layer names given to an option that also takes "default" ("default"
+# is not a name).
+#
+# x: the option's value
+#
+# Returns x, or NULL for "default".
+given_names <- function(x) if (!identical(x, "default")) x
+
+# Which layers of one type are chosen by an option.
+#
+# layers: read_data_dir()'s layers
+# x: the option's value: layer names, or "default" for all of that type
+# type: weight, include or exclude
+#
+# Returns a logical vector, one element per layer.
+chosen_layers <- function(layers, x, type) {
+  layers$type == type & (identical(x, "default") | layers$name %in% x)
 }

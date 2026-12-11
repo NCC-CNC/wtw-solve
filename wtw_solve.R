@@ -48,3 +48,13 @@ log_msg(
   " sparse matrix files, ", nrow(inputs$layers), " layers | ",
   round(as.numeric(Sys.time() - t0, units = "secs"), 1), " s"
 )
+
+# Load data -------------------------------------------------------------------
+t0 <- Sys.time()
+data <- load_data(opt, inputs$layers)
+log_msg(
+  opt, "data loaded: ", nrow(data$theme), " themes, ", nrow(data$weight),
+  " weights, ", nrow(data$include), " includes, ", nrow(data$exclude),
+  " excludes, ", length(data$pu_cells), " planning units | ",
+  round(as.numeric(Sys.time() - t0, units = "secs"), 1), " s"
+)

@@ -1,12 +1,16 @@
 Type: project
 Description: Solve WTW prioritizations from wtw-data-prep2 sparse inputs.
 Imports:
+    constechr,
     gurobi,
+    Matrix,
     optparse,
     slam,
+    terra,
     wheretowork,
     yaml
 Suggests:
     testthat
 Remotes:
+    NCC-CNC/constechr@v0.7.0,
     NCC-CNC/wheretowork@sparse-matrix-data

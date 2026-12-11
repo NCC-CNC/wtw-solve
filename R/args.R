@@ -197,8 +197,10 @@ parse_args <- function(args) {
       ),
       option("--start_solution",
         type = "character",
-        help = paste("single only: Path to a .rds of a solution vector to",
-        "warm-start from")
+        help = paste(
+          "single only: Path to a .rds of a solution vector to",
+          "warm-start from"
+        )
       ),
       option(c("-l", "--logfile"),
         type = "character",
@@ -343,8 +345,9 @@ parse_args <- function(args) {
       has_factor <- grepl("=", p, fixed = TRUE)
       kv <- strsplit(trimws(p), "=", fixed = TRUE)[[1]]
       val <- if (has_factor) suppressWarnings(as.numeric(kv[2])) else 100
-      if (length(kv) != 1 + has_factor || !nzchar(kv[1]) || is.na(val) ||
-        val == 0 || abs(val) > 100) {
+      invalid_entry <- length(kv) != 1 + has_factor || !nzchar(kv[1]) ||
+        is.na(val) || val == 0 || abs(val) > 100
+      if (invalid_entry) {
         stop(
           "bad --weights entry: ", p,
           " (NAME or NAME=factor, the factor -100 to 100 and not 0)"
@@ -365,8 +368,9 @@ parse_args <- function(args) {
       return(if (val == "none") character(0) else val)
     }
     out <- trimws(strsplit(val, ",")[[1]])
-    if (!length(out) || any(!nzchar(out)) ||
-      any(out %in% c("default", "none"))) {
+    invalid_names <- !length(out) || any(!nzchar(out)) ||
+      any(out %in% c("default", "none"))
+    if (invalid_names) {
       stop(
         "--", name, " must be default, none, or comma-separated layer names"
       )
@@ -376,8 +380,8 @@ parse_args <- function(args) {
   includes <- layer_names("includes")
   excludes <- layer_names("excludes")
   # (no overlap without includes or excludes)
-  if (opt$override_includes &&
-    (!length(includes) || !length(excludes))) {
+  missing_layers <- !length(includes) || !length(excludes)
+  if (opt$override_includes && missing_layers) {
     stop("--override_includes needs includes and excludes (not none)")
   }
 
@@ -489,15 +493,14 @@ read_config <- function(path, keys) {
   out <- list()
   for (name in names(x)) {
     val <- x[[name]]
-    fail <- function(what) stop("config ", name, ": ", what)
     scalar <- !is.list(val) && length(val) == 1 && is.null(names(val))
-    if (is.null(val)) fail("has no value")
+    if (is.null(val)) config_error(name, "has no value")
     if (name %in% c("override_includes", "quiet")) {
       if (!scalar || !is.logical(val) || is.na(val)) {
-        fail("must be true or false")
+        config_error(name, "must be true or false")
       }
     } else if (name %in% numbers) {
-      if (!scalar || !is.numeric(val)) fail("must be a number")
+      if (!scalar || !is.numeric(val)) config_error(name, "must be a number")
     } else if (scalar) {
       val <- as.character(val)
       if (name %in% paths) {
@@ -509,13 +512,13 @@ read_config <- function(path, keys) {
         val, function(v) !is.list(v) && length(v) == 1, logical(1)
       )
       if (!all(ok) || any(!nzchar(names(val)))) {
-        fail("must map names to single values")
+        config_error(name, "must map names to single values")
       }
       val <- paste0(names(val), "=", unlist(val), collapse = ",")
     } else if (name %in% lists && !is.list(val) && is.character(val)) {
       val <- paste(val, collapse = ",")
     } else {
-      fail(if (name %in% pairs && name %in% lists) {
+      config_error(name, if (name %in% pairs && name %in% lists) {
         "must be a value, a list of names or a mapping"
       } else if (name %in% pairs) {
         "must be a value or a mapping"
@@ -529,3 +532,9 @@ read_config <- function(path, keys) {
   }
   out
 }
+
+# Stop with an error about a --config setting.
+#
+# name: the setting's name
+# what: what is wrong with it
+config_error <- function(name, what) stop("config ", name, ": ", what)

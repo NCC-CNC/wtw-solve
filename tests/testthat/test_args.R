@@ -237,8 +237,12 @@ test_that("two_stage combinations", {
 })
 
 test_that("required paths", {
-  expect_error(parse_args(paste0("--out_dir=", out_dir)), "data_dir is required")
-  expect_error(parse_args(paste0("--data_dir=", data_dir)), "out_dir is required")
+  expect_error(
+    parse_args(paste0("--out_dir=", out_dir)), "data_dir is required"
+  )
+  expect_error(
+    parse_args(paste0("--data_dir=", data_dir)), "out_dir is required"
+  )
   expect_error(
     parse_args(c(
       paste0("--data_dir=", file.path(root, "missing")),
