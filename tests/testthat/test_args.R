@@ -19,11 +19,9 @@ test_that("defaults", {
   x <- args()
   expect_equal(x$data_dir, data_dir)
   expect_equal(x$out_dir, out_dir)
-  expect_equal(x$formulation, "two_stage")
   expect_identical(x$goals, "default")
   expect_equal(x$goal_overrides, numeric(0))
   expect_equal(x$boundary_gap, 0)
-  expect_null(x$penalty)
   expect_equal(x$weights, character(0))
   expect_equal(x$factors, numeric(0))
   expect_identical(x$includes, "default")
@@ -33,7 +31,7 @@ test_that("defaults", {
   expect_equal(x$gap_1, cfg$solver_gap_1)
   expect_null(x$gap_2)
   for (name in c("budget", "time_limit_1", "time_limit_2", "cache_dir",
-                 "start_solution", "logfile")) {
+                 "logfile")) {
     expect_null(x[[name]], label = name)
   }
   expect_false(x$quiet)
@@ -63,9 +61,6 @@ test_that("short forms", {
   expect_equal(x$goals, 0.3)
   expect_equal(x$goal_overrides, c(A = 0.4))
   expect_equal(x$boundary_gap, 0.1)
-  expect_error(
-    args("--formulation=single", "-p", "0.5"), "single: Not implemented"
-  )
   expect_equal(x$weights, c("a", "b"))
   expect_equal(x$factors, c(-50, 100))
   expect_equal(x$budget, 0.5)
@@ -158,7 +153,7 @@ test_that("non-numbers are refused", {
   # relies on optparse returning NA for a type = "double" value that isn't
   # a number
   for (name in c(
-    "boundary_gap", "penalty", "budget", "threads", "gap_1", "gap_2",
+    "boundary_gap", "budget", "threads", "gap_1", "gap_2",
     "time_limit_1", "time_limit_2"
   )) {
     # optparse also warns "double expected"
@@ -173,7 +168,7 @@ test_that("ranges", {
   expect_error(args("--goals=0"), "--goals must be")
   expect_error(args("--goals=1.1"), "--goals must be")
   expect_equal(args("--goals=1")$goals, 1)
-  for (name in c("boundary_gap", "penalty", "gap_1", "gap_2")) {
+  for (name in c("boundary_gap", "gap_1", "gap_2")) {
     expect_error(args(paste0("--", name, "=-0.1")), "at least 0",
                  label = name)
   }
@@ -186,36 +181,11 @@ test_that("ranges", {
   expect_error(args("--budget=0"), "--budget must be")
   expect_error(args("--budget=1.1"), "--budget must be")
   expect_equal(args("--budget=1")$budget, 1)
-  expect_error(args("--formulation=x"), "two_stage or single")
   expect_error(args("--gurobi_2=Method"), "bad --gurobi_2 entry")
   expect_error(args("--gurobi_2=Method=x"), "bad --gurobi_2 entry")
 })
 
-test_that("single formulation", {
-  # its arguments are checked, then it stops
-  expect_error(args("--formulation=single"), "single: Not implemented")
-  for (a in c(
-    "--boundary_gap=0.1", "--weights=a", "--budget=0.5",
-    "--gurobi_2=Method=2", "--gap_1=0.1", "--time_limit_1=60",
-    paste0("--cache_dir=", root)
-  )) {
-    expect_error(args("--formulation=single", a),
-                 "can't be used with --formulation=single",
-                 label = a)
-  }
-  expect_error(
-    args("--formulation=single", "--boundary_gap=0.1", "--budget=0.5"),
-    "--boundary_gap, --budget can't"
-  )
-})
-
-test_that("two_stage combinations", {
-  expect_error(args("--penalty=0.5"), "can't be used with two_stage")
-  start <- file.path(root, "start.rds")
-  saveRDS(1, start)
-  expect_error(
-    args(paste0("--start_solution=", start)), "can't be used with two_stage"
-  )
+test_that("combinations", {
   # without clustering there is no second solve
   for (a in c("--gurobi_2=Method=2", "--gap_2=0.1", "--time_limit_2=60")) {
     expect_error(args(a), "need --boundary_gap above 0", label = a)
@@ -244,19 +214,6 @@ test_that("required paths", {
       paste0("--out_dir=", out_dir)
     )),
     "data_dir not found"
-  )
-  expect_error(
-    args(
-      "--formulation=single",
-      paste0("--start_solution=", file.path(root, "missing.rds"))
-    ),
-    "start_solution not found"
-  )
-  start <- file.path(root, "start.rds")
-  saveRDS(1, start)
-  expect_error(
-    args("--formulation=single", paste0("--start_solution=", start)),
-    "single: Not implemented"
   )
 })
 
@@ -305,7 +262,7 @@ test_that("config settings", {
   expect_identical(x$threads, 4L)
   expect_equal(x$logfile, file.path(dirname(path), "run.log"))
   expect_true(x$quiet)
-  # the command line overrides the file; defaults fill the rest
+  # the command line overrides the file
   x <- parse_args(c(
     paste0("--config=", path), "--goals=0.5", "-w", "c", "-t", "2",
     paste0("--out_dir=", out_dir)
@@ -315,7 +272,6 @@ test_that("config settings", {
   expect_identical(x$threads, 2L)
   expect_equal(x$out_dir, out_dir)
   expect_equal(x$goal_overrides, c("NCC SDM" = 0.4, "T_NAT_X y" = 0.5))
-  expect_equal(x$formulation, "two_stage")
   # other forms: a list of weight names, comma strings as on the command line
   x <- parse_args(paste0("--config=", config(c(
     paste0("data_dir: ", data_dir), paste0("out_dir: ", out_dir),
@@ -345,9 +301,8 @@ test_that("config errors", {
   expect_error(run("goal_overrides: [a, b]"), "must be a value or a mapping")
   expect_error(run("goal_overrides:", "  a: [1, 2]"),
                "must map names to single values")
-  expect_error(run("formulation: [a, b]"), "must be a single value")
+  expect_error(run("goals: [a, b]"), "must be a single value")
   # the file's values go through the same checks as the command line's
   expect_error(run("goals: 2"), "--goals must be")
-  expect_error(run("formulation: single", "boundary_gap: 0.1"),
-               "can't be used with --formulation=single")
+  expect_error(run("gap_2: 0.1"), "need --boundary_gap above 0")
 })

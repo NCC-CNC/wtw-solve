@@ -45,7 +45,6 @@ Rscript wtw_solve.R --config=examples/config.yaml --boundary_gap=0.2
 | `--config` | | YAML settings file for this run |
 | `--data_dir` | `-d` | Required: the sparse project's `wtw/` folder |
 | `--out_dir` | `-o` | Required: output folder |
-| `--formulation` | | `two_stage` (as in WTW, the default) or `single` |
 | `--goals` | `-g` | `default` (the project's goals) or one proportion for every theme layer |
 | `--goal_overrides` | `-v` | Goals for named themes or layers (`NAME=value,...`); a layer beats its theme |
 | `--weights` | `-w` | Weight layers to switch on, `NAME` or `NAME=factor` (-100 to 100, not 0; default 100) |
@@ -54,18 +53,16 @@ Rscript wtw_solve.R --config=examples/config.yaml --boundary_gap=0.2
 | `--override_includes` | | Excludes win where they overlap includes |
 | `--budget` | `-b` | Area budget as a proportion: maximise goal coverage within it |
 | `--boundary_gap` | `-c` | Clustering: extra cost allowed, as a proportion (0 = none) |
-| `--penalty` | `-p` | `single` only: boundary penalty per km of exposed edge |
 | `--threads` | `-t` | Gurobi threads |
 | `--gap_1`, `--gap_2` | | Optimality gaps for the first and clustering solves |
 | `--time_limit_1`, `--time_limit_2` | | Time limits in seconds for the same |
 | `--gurobi_2` | | Extra Gurobi parameters for the clustering solve |
-| `--cache_dir` | | `two_stage` only: cache the first solve between runs |
-| `--start_solution` | | `single` only: a solution `.rds` to warm-start from |
+| `--cache_dir` | | Cache the first solve between runs |
 | `--logfile` | `-l` | Log file path: the script's messages and Gurobi's log (replaced if it exists) |
 | `--quiet` | `-q` | Print only errors to the console; `--logfile` is still written |
 
-Options that the chosen formulation would ignore are refused, e.g.
-`--penalty` with `two_stage`, or `--gap_2` without clustering. Layer and
+Options that would be ignored are refused: `--gap_2`, `--time_limit_2`
+and `--gurobi_2` without clustering. Layer and
 theme names are as in the project's `layers.csv` (`name` and `theme`
 columns), and are checked against it by type before solving: goal
 overrides name theme layers or themes, and weights, includes and excludes
@@ -76,10 +73,6 @@ names that have spaces:
 ```
 Rscript wtw_solve.R -d DIR -o DIR -v "NCC SDM=0.3,T_NAT_NCC_SDM_Accipiter cooperii=0.5"
 ```
-
-`--formulation=single` is not implemented: its options are checked, then
-the script stops. It, `--penalty` and `--start_solution` are being tested
-and may be dropped.
 
 Progress messages start with the date and time, e.g.
 `2026-12-10 14:03:22  data_dir checked: 21 sparse matrix files, 1570 layers | 0.1 s`. The
@@ -96,7 +89,7 @@ replaced):
 | File | Contents |
 |---|---|
 | `solution.tif` | The solution on `planning_units.tif`'s grid: 1 selected, 0 not, NA outside the planning units (`INT1U`) |
-| `solution.rds` | The solution vector, one value per planning unit (usable as `--start_solution`) |
+| `solution.rds` | The solution vector, one value per planning unit |
 | `result.rds` | wheretowork's Result object (area and perimeter in m² and m) |
 | `theme_coverage.csv` | Per theme layer: `id`, `goal`, `current`, `total`, `held`, `coverage`, `met` (coverage >= goal), `attained` (coverage / goal, capped at 1) |
 | `weight_coverage.csv` | Per weight layer: `id`, `factor`, `held`, `coverage` |

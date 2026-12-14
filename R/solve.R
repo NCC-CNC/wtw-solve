@@ -1,18 +1,5 @@
-# Solve the prioritization with the data and settings built so far.
-#
-# opt: parse_args()'s result
-# data: load_data()'s result
-# settings: build_settings()'s result
-#
-# Only two_stage is solved (see solve_two_stage()): parse_args() stops on
-# --formulation=single, which is not implemented.
-#
-# Returns the wheretowork Result object.
-solve_wtw <- function(opt, data, settings) {
-  solve_two_stage(opt, data, settings)
-}
-
-# Solve as WTW does: wheretowork::min_set_result(), or
+# Solve the prioritization with the data and settings built so far, as WTW
+# does: wheretowork::min_set_result(), or
 # wheretowork::min_shortfall_result() with --budget (weight_importance and
 # min_budget_proportion left at their defaults, which golem-config.yml
 # matches). Each runs a solve without clustering, then, with --boundary_gap
@@ -33,7 +20,7 @@ solve_wtw <- function(opt, data, settings) {
 # settings: build_settings()'s result
 #
 # Returns the wheretowork Result object.
-solve_two_stage <- function(opt, data, settings) {
+solve_wtw <- function(opt, data, settings) {
   if (!is.null(opt$logfile)) {
     grb_dir <- tempfile("gurobi_")
     dir.create(grb_dir)

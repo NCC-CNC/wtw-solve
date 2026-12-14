@@ -41,12 +41,12 @@ solve_layers <- function() {
     goal = c(0.2, 0.5, 1, NA)
   )
 }
-# parse_args()'s two_stage result, with only what the solve uses (defaults
-# changed by `...`)
+# parse_args()'s result, with only what the solve uses (defaults changed by
+# `...`)
 solve_opt <- function(...) {
   utils::modifyList(
     list(
-      formulation = "two_stage", goals = "default",
+      goals = "default",
       goal_overrides = numeric(0), boundary_gap = 0,
       weights = character(0), factors = numeric(0),
       override_includes = FALSE, threads = 1L, gurobi_2 = list(),

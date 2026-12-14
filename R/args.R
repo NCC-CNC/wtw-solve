@@ -9,20 +9,13 @@
 # gap_1 and gap_2 default to solver_gap_1 and solver_gap_2 in the installed
 # wheretowork's golem-config.yml.
 #
-# --formulation=single is not implemented: its arguments are checked, then
-# parse_args() stops.
-#
-# Arguments the chosen formulation would ignore are refused: with two_stage,
-# penalty and start_solution, and without clustering (boundary_gap 0) gurobi_2,
-# gap_2 and time_limit_2; with single, boundary_gap, weights, budget,
-# gurobi_2, gap_1, time_limit_1 and cache_dir.
+# Arguments that would be ignored are refused: without clustering
+# (boundary_gap 0), gurobi_2, gap_2 and time_limit_2.
 #
 # Returns a named list of typed values. Unset optional values are NULL
-# (budget, time_limit_1, time_limit_2, cache_dir, start_solution, logfile),
-# as are values the formulation doesn't use (two_stage: penalty, and gap_2
-# without clustering; single: boundary_gap, gap_1). goals is
-# "default" or a number; goal_overrides is a named numeric vector of
-# layer or theme goals (empty when none). includes and excludes are "default"
+# (budget, time_limit_1, time_limit_2, cache_dir, logfile), as is gap_2
+# without clustering. goals is "default" or a number; goal_overrides is a
+# named numeric vector of layer or theme goals (empty when none). includes and excludes are "default"
 # (all of the project's) or a character vector of layer names (empty for
 # none); override_includes and quiet are TRUE or FALSE. Paths are absolute.
 parse_args <- function(args) {
@@ -55,15 +48,6 @@ parse_args <- function(args) {
         type = "character",
         help = "Required, here or in --config: output directory path"
       ),
-      option("--formulation",
-        type = "character",
-        help = paste(
-          "two_stage: as in WTW, a solve without clustering, then a",
-          "clustering solve. single: one prioritizr solve, min set +",
-          "boundary penalties (uniform cost only), warm-started from",
-          "--start_solution [default: two_stage]"
-        )
-      ),
       option(c("-g", "--goals"),
         type = "character",
         help = paste(
@@ -89,16 +73,9 @@ parse_args <- function(args) {
       option(c("-c", "--boundary_gap"),
         type = "double",
         help = paste(
-          "two_stage only: extra cost allowed for clustering, as a",
-          "proportion. 0 = cost-only solve only, as in the app: spatial",
-          "clustering starts switched off [default: 0]"
-        )
-      ),
-      option(c("-p", "--penalty"),
-        type = "double",
-        help = paste(
-          "single only: boundary penalty per km of exposed edge, in units of",
-          "one planning unit's cost (cost = 1 per unit) [default: 0.25]"
+          "Extra cost allowed for clustering, as a proportion. 0 =",
+          "cost-only solve only, as in the app: spatial clustering starts",
+          "switched off [default: 0]"
         )
       ),
       option(c("-w", "--weights"),
@@ -110,7 +87,7 @@ parse_args <- function(args) {
           "and not 0; a name without one gets 100. Positive: higher values",
           "are preferred (lower cost); negative: higher values are avoided",
           "(higher cost). As in the app, only the sign and the relative",
-          "sizes matter. two_stage only [default: none = uniform cost]"
+          "sizes matter [default: none = uniform cost]"
         )
       ),
       option(c("-i", "--includes"),
@@ -142,7 +119,7 @@ parse_args <- function(args) {
       option(c("-b", "--budget"),
         type = "double",
         help = paste(
-          "two_stage only: area budget as a proportion (0-1) of the total",
+          "Area budget as a proportion (0-1) of the total",
           "area of all planning units. Uses WTW's min_shortfall_result()",
           "(soft goals: maximise goal coverage within the budget) instead",
           "of min_set_result(). Must exceed the locked-in share",
@@ -156,7 +133,7 @@ parse_args <- function(args) {
       option("--gurobi_2",
         type = "character",
         help = paste(
-          "two_stage with --boundary_gap above 0 only: extra Gurobi",
+          "--boundary_gap above 0 only: extra Gurobi",
           "parameters for the clustering (second) solve, as comma-separated",
           "Name=value, e.g.",
           "--gurobi_2=Method=2,NoRelHeurTime=3600. Changes which solution a",
@@ -166,43 +143,32 @@ parse_args <- function(args) {
       option("--gap_1",
         type = "double",
         help = paste(
-          "two_stage only: optimality gap, first solve",
-          "[default: from golem-config.yml]"
+          "Optimality gap, first solve [default: from golem-config.yml]"
         )
       ),
       option("--gap_2",
         type = "double",
         help = paste(
-          "Optimality gap, second solve (two_stage with --boundary_gap above",
-          "0), or the single solve [default: from golem-config.yml]"
+          "Optimality gap, second solve (--boundary_gap above 0 only)",
+          "[default: from golem-config.yml]"
         )
       ),
       option("--time_limit_1",
         type = "double",
-        help = paste(
-          "two_stage only: time limit in seconds, first solve",
-          "[default: no limit]"
-        )
+        help = "Time limit in seconds, first solve [default: no limit]"
       ),
       option("--time_limit_2",
         type = "double",
         help = paste(
-          "Time limit in seconds, second solve (two_stage with",
-          "--boundary_gap above 0), or the single solve [default: no limit]"
+          "Time limit in seconds, second solve (--boundary_gap above 0",
+          "only) [default: no limit]"
         )
       ),
       option("--cache_dir",
         type = "character",
         help = paste(
-          "two_stage only: cachem::cache_disk() folder, so runs with the",
-          "same goals/weights/includes reuse one cost-only solution"
-        )
-      ),
-      option("--start_solution",
-        type = "character",
-        help = paste(
-          "single only: Path to a .rds of a solution vector to",
-          "warm-start from"
+          "cachem::cache_disk() folder, so runs with the same",
+          "goals/weights/includes reuse one cost-only solution"
         )
       ),
       option(c("-l", "--logfile"),
@@ -237,15 +203,14 @@ parse_args <- function(args) {
   }
   cli$config <- NULL
   defaults <- list(
-    formulation = "two_stage", goals = "default", includes = "default",
-    excludes = "default", threads = 1, override_includes = FALSE,
-    quiet = FALSE
+    goals = "default", includes = "default", excludes = "default",
+    boundary_gap = 0, threads = 1, override_includes = FALSE, quiet = FALSE
   )
   opt <- utils::modifyList(utils::modifyList(defaults, from_file), cli)
 
   # numbers: optparse returns NA for a value that isn't a number
   for (name in c(
-    "boundary_gap", "penalty", "budget", "threads", "gap_1", "gap_2",
+    "boundary_gap", "budget", "threads", "gap_1", "gap_2",
     "time_limit_1", "time_limit_2"
   )) {
     if (!is.null(opt[[name]]) && is.na(opt[[name]])) {
@@ -267,12 +232,6 @@ parse_args <- function(args) {
     if (!is.null(val) && val < 0) stop("--", name, " must be at least 0")
     val
   }
-
-  # choices
-  if (!opt$formulation %in% c("two_stage", "single")) {
-    stop("--formulation must be two_stage or single")
-  }
-  two_stage <- opt$formulation == "two_stage"
 
   # goals: a proportion in (0, 1], or "default"
   is_prop <- function(x) !is.na(x) && x > 0 && x <= 1
@@ -302,7 +261,6 @@ parse_args <- function(args) {
   }
 
   boundary_gap <- at_least_0("boundary_gap", opt$boundary_gap)
-  penalty <- at_least_0("penalty", opt$penalty)
   threads <- whole("threads")
 
   # Method=2,NoRelHeurTime=3600 -> list(Method = 2, NoRelHeurTime = 3600)
@@ -395,34 +353,13 @@ parse_args <- function(args) {
   refuse <- function(names, why) {
     if (length(names)) stop(paste0("--", names, collapse = ", "), " ", why)
   }
-  if (two_stage) {
+  # (wheretowork skips the clustering solve below 1e-5)
+  if (boundary_gap < 1e-5) {
     refuse(
-      given(c("penalty", "start_solution")), "can't be used with two_stage"
+      given(c("gurobi_2", "gap_2", "time_limit_2")),
+      "need --boundary_gap above 0 (no clustering solve without it)"
     )
-    # (wheretowork skips the clustering solve below 1e-5)
-    clustering <- !is.null(boundary_gap) && boundary_gap >= 1e-5
-    if (!clustering) {
-      refuse(
-        given(c("gurobi_2", "gap_2", "time_limit_2")),
-        "need --boundary_gap above 0 (no clustering solve without it)"
-      )
-    }
-  } else {
-    refuse(
-      given(c(
-        "boundary_gap", "weights", "budget", "gurobi_2", "gap_1",
-        "time_limit_1", "cache_dir"
-      )),
-      "can't be used with --formulation=single"
-    )
-  }
-  # defaults, and NULL for values the formulation doesn't use
-  if (two_stage) {
-    if (is.null(boundary_gap)) boundary_gap <- 0
-    if (!clustering) gap_2 <- NULL
-  } else {
-    if (is.null(penalty)) penalty <- 0.25
-    gap_1 <- NULL
+    gap_2 <- NULL
   }
 
   # paths
@@ -435,33 +372,22 @@ parse_args <- function(args) {
   if (!is.null(opt$cache_dir)) {
     cache_dir <- normalizePath(opt$cache_dir, "/", mustWork = FALSE)
   }
-  start_solution <- NULL
-  if (!is.null(opt$start_solution)) {
-    if (!file.exists(opt$start_solution)) {
-      stop("start_solution not found: ", opt$start_solution)
-    }
-    start_solution <- normalizePath(opt$start_solution, "/")
-  }
   logfile <- NULL
   if (!is.null(opt$logfile)) {
     logfile <- normalizePath(opt$logfile, "/", mustWork = FALSE)
   }
 
-  # single is being tested outside this script, and may be dropped
-  if (!two_stage) stop("--formulation=single: Not implemented")
-
   list(
     data_dir = data_dir, out_dir = out_dir,
-    formulation = opt$formulation,
     goals = goals, goal_overrides = goal_overrides,
-    boundary_gap = boundary_gap, penalty = penalty,
+    boundary_gap = boundary_gap,
     weights = weights, factors = factors,
     includes = includes, excludes = excludes,
     override_includes = opt$override_includes,
     threads = threads, budget = budget, gurobi_2 = gurobi_2,
     gap_1 = gap_1, gap_2 = gap_2,
     time_limit_1 = time_limit_1, time_limit_2 = time_limit_2,
-    cache_dir = cache_dir, start_solution = start_solution,
+    cache_dir = cache_dir,
     logfile = logfile, quiet = opt$quiet
   )
 }
@@ -490,10 +416,10 @@ read_config <- function(path, keys) {
   }
   base <- dirname(normalizePath(path, "/"))
   numbers <- c(
-    "boundary_gap", "penalty", "budget", "threads", "gap_1", "gap_2",
+    "boundary_gap", "budget", "threads", "gap_1", "gap_2",
     "time_limit_1", "time_limit_2"
   )
-  paths <- c("data_dir", "out_dir", "cache_dir", "start_solution", "logfile")
+  paths <- c("data_dir", "out_dir", "cache_dir", "logfile")
   pairs <- c("goal_overrides", "weights", "gurobi_2")
   lists <- c("weights", "includes", "excludes")
   out <- list()

@@ -5,7 +5,7 @@
 #   0 for the others, NA outside the planning units (one layer, solution,
 #   INT1U). Each planning unit cell takes the solution value of the planning
 #   unit its planning_units.tif value names.
-# - solution.rds: result$values (usable as --start_solution)
+# - solution.rds: result$values
 # - result.rds: the wheretowork Result (area and perimeter in m2 and m)
 # - theme_coverage.csv, weight_coverage.csv, include_coverage.csv,
 #   exclude_coverage.csv: see the *_coverage() functions (header only when
@@ -100,18 +100,17 @@ lock_coverage <- function(settings, coverage) {
 # result: solve_wtw()'s result
 # themes: theme_coverage()'s result
 #
-# Returns a one-row data frame. Settings: formulation, goals,
-# goal_overrides, boundary_gap, weights, includes, excludes,
-# override_includes, budget, threads, gurobi_2, gap_1, gap_2, time_limit_1,
-# time_limit_2 (as format_value() gives them; NA when unset). Then n_pu,
+# Returns a one-row data frame. Settings: goals, goal_overrides,
+# boundary_gap, weights, includes, excludes, override_includes, budget,
+# threads, gurobi_2, gap_1, gap_2, time_limit_1, time_limit_2 (as format_value() gives them; NA when unset). Then n_pu,
 # n_themes, selected (planning units), area_km2, perimeter_km, goals_met
 # and mean_goal_attained (the mean of themes$attained).
 summarise_result <- function(opt, result, themes) {
   weights <- stats::setNames(opt$factors, opt$weights)
   settings <- list(
-    formulation = opt$formulation, goals = opt$goals,
-    goal_overrides = opt$goal_overrides, boundary_gap = opt$boundary_gap,
-    weights = weights, includes = opt$includes, excludes = opt$excludes,
+    goals = opt$goals, goal_overrides = opt$goal_overrides,
+    boundary_gap = opt$boundary_gap, weights = weights,
+    includes = opt$includes, excludes = opt$excludes,
     override_includes = opt$override_includes, budget = opt$budget,
     threads = opt$threads, gurobi_2 = opt$gurobi_2, gap_1 = opt$gap_1,
     gap_2 = opt$gap_2, time_limit_1 = opt$time_limit_1,

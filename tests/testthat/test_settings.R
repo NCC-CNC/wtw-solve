@@ -144,15 +144,11 @@ test_that("parameters", {
   expect_equal(overlap$id, "overlap_parameter")
   expect_true(overlap$status)
 
-  # no clustering, and single (boundary_gap NULL)
-  for (gap in list(0, NULL)) {
-    opt <- settings_opt()
-    opt["boundary_gap"] <- list(gap)
-    x <- build_settings(opt, settings_layers(), settings_data())
-    expect_false(x$parameters[[1]]$status)
-    expect_equal(x$parameters[[1]]$value, 0)
-    expect_false(x$parameters[[2]]$status)
-  }
+  # no clustering
+  x <- build_settings(settings_opt(), settings_layers(), settings_data())
+  expect_false(x$parameters[[1]]$status)
+  expect_equal(x$parameters[[1]]$value, 0)
+  expect_false(x$parameters[[2]]$status)
 })
 
 test_that("override_sources: a layer beats its theme", {

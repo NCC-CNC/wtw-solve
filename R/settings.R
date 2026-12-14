@@ -38,11 +38,10 @@ build_settings <- function(opt, layers, data) {
     factor = opt$factors[match(weight_ids, opt$weights)]
   )
 
-  boundary_gap <- if (is.null(opt$boundary_gap)) 0 else opt$boundary_gap
   parameters <- list(
     wheretowork::new_parameter(
       "Spatial clustering",
-      status = boundary_gap > 0, value = boundary_gap * 100,
+      status = opt$boundary_gap > 0, value = opt$boundary_gap * 100,
       id = "spatial_parameter"
     ),
     wheretowork::new_parameter(

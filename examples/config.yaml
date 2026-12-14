@@ -18,10 +18,6 @@ data_dir: /data/national/wtw
 # Output folder for this run
 out_dir: /runs/example
 
-# Formulation -----------------------------------------------------------------
-# two_stage (as in WTW) or single (untested; see CLAUDE.md)
-formulation: two_stage
-
 # Goals -----------------------------------------------------------------------
 # default: the project's goals (layers.csv's goal column), or one proportion
 # for every theme layer, e.g. 0.2
@@ -32,7 +28,7 @@ goal_overrides:
   NCC SDM: 0.3
   T_NAT_NCC_SDM_Accipiter cooperii: 0.5
 
-# Weights (two_stage only) ----------------------------------------------------
+# Weights ---------------------------------------------------------------------
 # Weight layers to switch on, with factors from -100 to 100 (not 0): positive
 # prefers higher values, negative avoids them. Or a list of names, each at 100
 weights:
@@ -46,17 +42,15 @@ excludes: default
 # Excludes win where they overlap includes (WTW's "Override includes")
 override_includes: false
 
-# Area budget (two_stage only) ------------------------------------------------
+# Area budget -----------------------------------------------------------------
 # A proportion of the total area: maximise goal coverage within it instead
 # of a min set
 # budget: 0.17
 
 # Clustering ------------------------------------------------------------------
-# two_stage: extra cost allowed for clustering, as a proportion (the app's
-# "Spatial clustering" / 100); 0 = no clustering solve
+# Extra cost allowed for clustering, as a proportion (the app's "Spatial
+# clustering" / 100); 0 = no clustering solve
 boundary_gap: 0.1
-# single only: boundary penalty per km of exposed edge
-# penalty: 0.25
 
 # Solver ----------------------------------------------------------------------
 threads: 1
@@ -66,16 +60,14 @@ gap_2: 0.1
 # Time limits in seconds; leave out for no limit
 # time_limit_1: 86400
 time_limit_2: 3600
-# Extra Gurobi parameters for the clustering solve (two_stage with clustering)
+# Extra Gurobi parameters for the clustering solve (with clustering only)
 gurobi_2:
   Method: 2
   NoRelHeurTime: 3600
 
 # Other -----------------------------------------------------------------------
-# two_stage only: a folder to cache the first solve between runs
+# A folder to cache the first solve between runs
 # cache_dir: /runs/cache
-# single only: an .rds solution vector to warm-start from
-# start_solution: /runs/cost_only/solution.rds
 
 # Logging ---------------------------------------------------------------------
 # A log file of the script's messages and Gurobi's log (replaced if it exists)

@@ -30,14 +30,14 @@ test_that("log_msg prints unless quiet and appends to the logfile", {
 
 test_that("log_settings", {
   opt <- list(
-    formulation = "two_stage", goal_overrides = c(A = 0.3, B = 0.5),
+    goals = "default", goal_overrides = c(A = 0.3, B = 0.5),
     weights = character(0), includes = c("i1", "i2"), gurobi_2 = list(),
     budget = NULL, override_includes = FALSE, quiet = TRUE, logfile = NULL
   )
   expect_match(
     log_settings(opt),
     paste0(
-      stamp, "settings: formulation two_stage \\| goal_overrides A=0.3,B=0.5",
+      stamp, "settings: goals default \\| goal_overrides A=0.3,B=0.5",
       " \\| weights none \\| includes i1,i2 \\| gurobi_2 none",
       " \\| override_includes FALSE \\| quiet TRUE$"
     )
