@@ -1,30 +1,12 @@
-# Parse and validate the script's command-line arguments (optparse).
+# The script's command-line parser (optparse).
 #
-# args: character vector of arguments (commandArgs(TRUE))
-#
-# Settings can also come from a --config YAML file (see read_config()).
-# Options given on the command line override the file's settings, which
-# override the defaults.
-#
-# gap_1 and gap_2 default to solver_gap_1 and solver_gap_2 in the installed
-# wheretowork's golem-config.yml.
-#
-# Arguments that would be ignored are refused: without clustering
-# (boundary_gap 0), gurobi_2, gap_2 and time_limit_2.
-#
-# Returns a named list of typed values. Unset optional values are NULL
-# (budget, time_limit_1, time_limit_2, cache_dir, logfile), as is gap_2
-# without clustering. goals is "default" or a number; goal_overrides is a
-# named numeric vector of layer or theme goals (empty when none). includes
-# and excludes are "default" (all of the project's) or a character vector of
-# layer names (empty for none); override_includes and quiet are TRUE or
-# FALSE. Paths are absolute.
-parse_args <- function(args) {
+# Returns an optparse OptionParser.
+wtw_parser <- function() {
   option <- optparse::make_option
-  parser <- optparse::OptionParser(
+  optparse::OptionParser(
     usage = paste(
       "Rscript wtw_solve.R --data_dir=DIR --out_dir=DIR [options]\n",
-      "      Rscript wtw_solve.R --config=FILE [options]"
+      "      Rscript wtw_solve.R --config=FILE[,FILE...] [options]"
     ),
     option_list = list(
       option("--config",
@@ -34,7 +16,10 @@ parse_args <- function(args) {
           "names as keys (e.g. boundary_gap: 0.1). goal_overrides, weights",
           "and gurobi_2 can be mappings (NAME: value), and weights, includes",
           "and excludes lists of names. Relative paths in it are relative to",
-          "its folder. Options given here override its settings"
+          "its folder. Options given here override its settings. Several",
+          "comma-separated files make a batch: one run per file, in order,",
+          "as if the script were called once per file. A run that fails is",
+          "logged and the next one runs"
         )
       ),
       option(c("-d", "--data_dir"),
@@ -177,7 +162,10 @@ parse_args <- function(args) {
         help = paste(
           "Path of a log file for this run: the script's messages and",
           "Gurobi's log, written whether or not --quiet is given. Replaced",
-          "if it exists; its folder is created if missing [default: none]"
+          "if it exists; its folder is created if missing. Given here with",
+          "a batch: replaced when the script starts, and every run appends",
+          "to it. Set in config files instead: each run replaces its own",
+          "[default: none]"
         )
       ),
       option(c("-q", "--quiet"),
@@ -189,19 +177,73 @@ parse_args <- function(args) {
       )
     )
   )
-  # settings: the defaults, then --config's, then the command line's (an
-  # option left out is missing from optparse's list)
+}
+
+# The --config files to run, one run each.
+#
+# args: character vector of arguments (commandArgs(TRUE))
+#
+# --help prints the help and quits here.
+#
+# Returns a list: the paths given to --config (comma-separated), in order,
+# or list(NULL) without --config (one run from the command line alone).
+config_files <- function(args) {
+  cli <- optparse::parse_args(wtw_parser(), args)
+  if (is.null(cli$config)) {
+    return(list(NULL))
+  }
+  paths <- trimws(strsplit(cli$config, ",")[[1]])
+  if (!length(paths)) stop("--config needs a file path")
+  as.list(paths)
+}
+
+# The --logfile given on the command line: the script's log, started once
+# for every run (a logfile set only in a config file is started by its run).
+#
+# args: character vector of arguments (commandArgs(TRUE))
+#
+# Returns the absolute path, or NULL without --logfile.
+script_logfile <- function(args) {
+  cli <- optparse::parse_args(wtw_parser(), args)
+  if (is.null(cli$logfile)) {
+    return(NULL)
+  }
+  normalizePath(cli$logfile, "/", mustWork = FALSE)
+}
+
+# Parse and validate the script's command-line arguments for one run.
+#
+# args: character vector of arguments (commandArgs(TRUE))
+# config: one YAML file of settings for the run (see read_config()), from
+#   config_files(), or NULL for none. --config in args is not read here.
+#
+# Options given on the command line override the file's settings, which
+# override the defaults.
+#
+# gap_1 and gap_2 default to solver_gap_1 and solver_gap_2 in the installed
+# wheretowork's golem-config.yml.
+#
+# Arguments that would be ignored are refused: without clustering
+# (boundary_gap 0), gurobi_2, gap_2 and time_limit_2.
+#
+# Returns a named list of typed values. Unset optional values are NULL
+# (budget, time_limit_1, time_limit_2, cache_dir, logfile), as is gap_2
+# without clustering. goals is "default" or a number; goal_overrides is a
+# named numeric vector of layer or theme goals (empty when none). includes
+# and excludes are "default" (all of the project's) or a character vector of
+# layer names (empty for none); override_includes and quiet are TRUE or
+# FALSE. Paths are absolute.
+parse_args <- function(args, config = NULL) {
+  parser <- wtw_parser()
+  # settings: the defaults, then the config file's, then the command line's
+  # (an option left out is missing from optparse's list)
   cli <- optparse::parse_args(parser, args)
   cli$help <- NULL
   keys <- setdiff(
     vapply(parser@options, function(o) o@dest, character(1)),
     c("help", "config")
   )
-  from_file <- if (is.null(cli$config)) {
-    list()
-  } else {
-    read_config(cli$config, keys)
-  }
+  from_file <- if (is.null(config)) list() else read_config(config, keys)
   cli$config <- NULL
   defaults <- list(
     goals = "default", includes = "default", excludes = "default",

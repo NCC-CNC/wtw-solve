@@ -27,7 +27,7 @@ Settings come from command-line options, a YAML file, or both:
 
 ```
 Rscript wtw_solve.R --data_dir=DIR --out_dir=DIR [options]
-Rscript wtw_solve.R --config=FILE [options]
+Rscript wtw_solve.R --config=FILE[,FILE...] [options]
 Rscript wtw_solve.R --help
 ```
 
@@ -42,7 +42,7 @@ Rscript wtw_solve.R --config=examples/config.yaml --boundary_gap=0.2
 
 | Option | Short | Setting |
 |---|---|---|
-| `--config` | | YAML settings file for this run |
+| `--config` | | YAML settings file for this run, or several, comma-separated (a batch) |
 | `--data_dir` | `-d` | Required: the sparse project's `wtw/` folder |
 | `--out_dir` | `-o` | Required: output folder |
 | `--goals` | `-g` | `default` (the project's goals) or one proportion for every theme layer |
@@ -58,7 +58,7 @@ Rscript wtw_solve.R --config=examples/config.yaml --boundary_gap=0.2
 | `--time_limit_1`, `--time_limit_2` | | Time limits in seconds for the same |
 | `--gurobi_2` | | Extra Gurobi parameters for the clustering solve |
 | `--cache_dir` | | Cache the first solve between runs |
-| `--logfile` | `-l` | Log file path: the script's messages and Gurobi's log (replaced if it exists) |
+| `--logfile` | `-l` | Log file path: the script's messages and Gurobi's log (replaced if it exists; for a batch, give it on the command line: see Batches) |
 | `--quiet` | `-q` | Print only errors to the console; `--logfile` is still written |
 
 Options that would be ignored are refused: `--gap_2`, `--time_limit_2`
@@ -119,6 +119,29 @@ weights:
   W_NAT_KBA_Percent: 100
 boundary_gap: 0.1
 ```
+
+## Batches
+
+Give `--config` several files, comma-separated, to queue runs:
+
+```
+Rscript wtw_solve.R --config=runs/a.yaml,runs/b.yaml,runs/c.yaml --threads=4 --logfile=runs/batch.log
+```
+
+It's the same as calling the script once per file, in order:
+
+- Each file is one run, with its own settings and `out_dir`. Command-line
+  options override every file's settings.
+- A run that fails (bad settings, data or solve) is logged with
+  `failed: <error>`, also printed with `--quiet`, and the next run starts.
+  At the end, the script stops with an error listing the files that
+  failed, so the exit status is non-zero.
+- `--logfile` on the command line is the batch's log: it is replaced when
+  the script starts, and every run appends to it, including failures to
+  read a file's settings. Each run's messages start with
+  `run 2 of 3: <file>`.
+- Without `--logfile` on the command line, a `logfile` in a file is
+  written as in a run on its own: replaced when its run starts.
 
 ## Tests
 

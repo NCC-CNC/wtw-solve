@@ -3,7 +3,8 @@
 # solver code (sparse-matrix-data branch).
 #
 #   Rscript wtw_solve.R --data_dir=DIR --out_dir=DIR [options]
-#   Rscript wtw_solve.R --config=FILE [options]   (see examples/config.yaml)
+#   Rscript wtw_solve.R --config=FILE[,FILE...] [options]
+#                   (see examples/config.yaml; several files: a batch)
 #   Rscript wtw_solve.R --help      lists the arguments (see R/args.R)
 # -----------------------------------------------------------------------------
 
@@ -29,64 +30,50 @@ for (f in list.files(file.path(script_dir, "R"), "\\.R$", full.names = TRUE)) {
   source(f)
 }
 
-# Parse script arguments ------------------------------------------------------
-opt <- parse_args(commandArgs(TRUE))
+# Runs ------------------------------------------------------------------------
+# one run per --config file (or one from the command line alone), in order,
+# as if the script were called once per file. A failed run is logged and the
+# next one runs. --logfile on the command line is started here, once, and
+# every run appends to it; a logfile set only in a config file is started by
+# its run, as in a run on its own.
+args <- commandArgs(TRUE)
+configs <- config_files(args)
+logfile <- script_logfile(args)
+start_log(list(logfile = logfile))
+failed <- character(0)
+for (i in seq_along(configs)) {
+  config <- configs[[i]]
+  label <- if (is.null(config)) "command line" else config
 
-# Start the log ---------------------------------------------------------------
-start_log(opt)
-log_msg(
-  opt, "start: host ", Sys.info()[["nodename"]], " | pid ", Sys.getpid()
-)
-log_settings(opt)
+  # Parse script arguments (a failure is printed, and logged to --logfile)
+  opt <- tryCatch(parse_args(args, config), error = identity)
+  if (inherits(opt, "error")) {
+    log_msg(
+      list(quiet = FALSE, logfile = logfile),
+      label, " failed: ", conditionMessage(opt)
+    )
+    failed <- c(failed, label)
+    next
+  }
 
-# Read and check input data ---------------------------------------------------
-t0 <- Sys.time()
-inputs <- read_data_dir(opt$data_dir)
-check_layer_names(opt, inputs$layers)
-log_msg(
-  opt, "data_dir checked: ", length(unique(inputs$layers$file)),
-  " sparse matrix files, ", nrow(inputs$layers), " layers | ",
-  round(as.numeric(Sys.time() - t0, units = "secs"), 1), " s"
-)
+  # Start the run's log, when set in its config file
+  if (is.null(logfile)) start_log(opt)
+  if (length(configs) > 1) {
+    log_msg(opt, "run ", i, " of ", length(configs), ": ", label)
+  }
 
-# Load data -------------------------------------------------------------------
-t0 <- Sys.time()
-data <- load_data(opt, inputs$layers)
-log_msg(
-  opt, "data loaded: ", nrow(data$theme), " themes, ", nrow(data$weight),
-  " weights, ", nrow(data$include), " includes, ", nrow(data$exclude),
-  " excludes, ", length(data$pu_cells), " planning units | ",
-  round(as.numeric(Sys.time() - t0, units = "secs"), 1), " s"
-)
-
-# Build settings --------------------------------------------------------------
-t0 <- Sys.time()
-settings <- build_settings(opt, inputs$layers, data)
-log_msg(
-  opt, "settings built: ", describe_settings(settings), " | ",
-  round(as.numeric(Sys.time() - t0, units = "secs"), 1), " s"
-)
-if (length(opt$goal_overrides)) {
-  log_msg(
-    opt, "goal overrides: ",
-    describe_overrides(inputs$layers, settings, opt$goal_overrides)
+  # Run
+  err <- tryCatch(run_wtw(opt), error = conditionMessage)
+  if (!is.null(err)) {
+    line <- log_msg(opt, "failed: ", err)
+    if (opt$quiet) message(line)
+    failed <- c(failed, label)
+  }
+}
+if (length(failed)) {
+  stop(
+    length(failed), " of ", length(configs), " runs failed: ",
+    paste(failed, collapse = ", "),
+    call. = FALSE
   )
 }
-
-# Solve -----------------------------------------------------------------------
-log_msg(opt, "solve started")
-t0 <- Sys.time()
-result <- solve_wtw(opt, data, settings)
-log_msg(
-  opt, "solved: ", sum(result$values), " of ", length(result$values),
-  " planning units selected | ",
-  round(as.numeric(Sys.time() - t0, units = "secs"), 1), " s"
-)
-
-# Outputs ---------------------------------------------------------------------
-t0 <- Sys.time()
-write_outputs(opt, data, result)
-log_msg(
-  opt, "outputs written: ", opt$out_dir, " | ",
-  round(as.numeric(Sys.time() - t0, units = "secs"), 1), " s"
-)

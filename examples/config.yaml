@@ -70,7 +70,8 @@ gurobi_2:
 # cache_dir: /runs/cache
 
 # Logging ---------------------------------------------------------------------
-# A log file of the script's messages and Gurobi's log (replaced if it exists)
+# A log file of the script's messages and Gurobi's log (replaced if it exists;
+# for a batch, give --logfile on the command line instead)
 logfile: /runs/example/run.log
 # true: print only errors to the console (logfile is still written)
 quiet: false

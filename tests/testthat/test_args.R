@@ -5,11 +5,11 @@ root <- normalizePath(root, "/")
 data_dir <- file.path(root, "data")
 out_dir <- file.path(root, "out")
 
-# parse_args() with the required arguments plus `...`
-args <- function(...) {
+# parse_args() with the required arguments plus `...`, and a config file
+args <- function(..., config = NULL) {
   parse_args(c(
     paste0("--data_dir=", data_dir), paste0("--out_dir=", out_dir), ...
-  ))
+  ), config)
 }
 
 test_that("defaults", {
@@ -246,7 +246,7 @@ test_that("config settings", {
     "logfile: run.log",
     "quiet: true"
   ))
-  x <- parse_args(paste0("--config=", path))
+  x <- parse_args(character(0), path)
   expect_equal(x$data_dir, data_dir)
   # relative to the config's folder
   expect_equal(x$out_dir, file.path(dirname(path), "out"))
@@ -264,30 +264,30 @@ test_that("config settings", {
   expect_true(x$quiet)
   # the command line overrides the file
   x <- parse_args(c(
-    paste0("--config=", path), "--goals=0.5", "-w", "c", "-t", "2",
+    "--goals=0.5", "-w", "c", "-t", "2",
     paste0("--out_dir=", out_dir)
-  ))
+  ), path)
   expect_equal(x$goals, 0.5)
   expect_equal(x$weights, "c")
   expect_identical(x$threads, 2L)
   expect_equal(x$out_dir, out_dir)
   expect_equal(x$goal_overrides, c("NCC SDM" = 0.4, "T_NAT_X y" = 0.5))
   # other forms: a list of weight names, comma strings as on the command line
-  x <- parse_args(paste0("--config=", config(c(
+  x <- parse_args(character(0), config(c(
     paste0("data_dir: ", data_dir), paste0("out_dir: ", out_dir),
     "weights: [a, b]", "goal_overrides: A=0.3,B=0.5", "includes: i1"
-  ))))
+  )))
   expect_equal(x$factors, c(100, 100))
   expect_equal(x$goal_overrides, c(A = 0.3, B = 0.5))
   expect_identical(x$includes, "i1")
   # an empty file sets nothing
-  x <- args(paste0("--config=", config("")))
+  x <- args(config = config(""))
   expect_identical(x$goals, "default")
 })
 
 test_that("config errors", {
-  run <- function(...) args(paste0("--config=", config(c(...))))
-  expect_error(args(paste0("--config=", file.path(root, "missing.yaml"))),
+  run <- function(...) args(config = config(c(...)))
+  expect_error(args(config = file.path(root, "missing.yaml")),
                "config not found")
   expect_error(run("- a", "- b"), "must be a mapping")
   expect_error(run("goal: 0.3"), "unknown settings in config: goal")
@@ -305,4 +305,32 @@ test_that("config errors", {
   # the file's values go through the same checks as the command line's
   expect_error(run("goals: 2"), "--goals must be")
   expect_error(run("gap_2: 0.1"), "need --boundary_gap above 0")
+})
+
+test_that("config files", {
+  # none: one run from the command line
+  expect_identical(config_files(c("-d", data_dir)), list(NULL))
+  expect_identical(config_files("--config=a.yaml"), list("a.yaml"))
+  # several: comma-separated, in order, spaces trimmed
+  expect_identical(
+    config_files(c("--config", "b.yaml, a.yaml", "-t", "2")),
+    list("b.yaml", "a.yaml")
+  )
+  expect_error(config_files("--config="), "--config needs a file path")
+  # parse_args() reads only the config it's given, not --config
+  path <- config(c(
+    paste0("data_dir: ", data_dir), "out_dir: out", "goals: 0.3"
+  ))
+  x <- args(paste0("--config=", path))
+  expect_identical(x$goals, "default")
+  x <- args(paste0("--config=", path, ",other.yaml"), config = path)
+  expect_equal(x$goals, 0.3)
+})
+
+test_that("script logfile", {
+  expect_null(script_logfile(c("--config=a.yaml,b.yaml")))
+  expect_equal(
+    script_logfile(c("--config=a.yaml", "-l", file.path(root, "b.log"))),
+    file.path(root, "b.log")
+  )
 })
