@@ -15,9 +15,10 @@
 # Returns a named list of typed values. Unset optional values are NULL
 # (budget, time_limit_1, time_limit_2, cache_dir, logfile), as is gap_2
 # without clustering. goals is "default" or a number; goal_overrides is a
-# named numeric vector of layer or theme goals (empty when none). includes and excludes are "default"
-# (all of the project's) or a character vector of layer names (empty for
-# none); override_includes and quiet are TRUE or FALSE. Paths are absolute.
+# named numeric vector of layer or theme goals (empty when none). includes
+# and excludes are "default" (all of the project's) or a character vector of
+# layer names (empty for none); override_includes and quiet are TRUE or
+# FALSE. Paths are absolute.
 parse_args <- function(args) {
   option <- optparse::make_option
   parser <- optparse::OptionParser(

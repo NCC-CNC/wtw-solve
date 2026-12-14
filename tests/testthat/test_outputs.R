@@ -82,7 +82,8 @@ test_that("write_outputs writes result.csv", {
     c(
       "goals", "goal_overrides", "boundary_gap", "weights", "includes",
       "excludes", "override_includes", "budget", "threads", "gurobi_2",
-      "gap_1", "gap_2", "time_limit_1", "time_limit_2", "n_pu", "n_themes", "selected", "area_km2", "perimeter_km", "goals_met",
+      "gap_1", "gap_2", "time_limit_1", "time_limit_2", "n_pu", "n_themes",
+      "selected", "area_km2", "perimeter_km", "goals_met",
       "mean_goal_attained"
     )
   )

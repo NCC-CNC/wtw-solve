@@ -102,9 +102,10 @@ lock_coverage <- function(settings, coverage) {
 #
 # Returns a one-row data frame. Settings: goals, goal_overrides,
 # boundary_gap, weights, includes, excludes, override_includes, budget,
-# threads, gurobi_2, gap_1, gap_2, time_limit_1, time_limit_2 (as format_value() gives them; NA when unset). Then n_pu,
-# n_themes, selected (planning units), area_km2, perimeter_km, goals_met
-# and mean_goal_attained (the mean of themes$attained).
+# threads, gurobi_2, gap_1, gap_2, time_limit_1, time_limit_2 (as
+# format_value() gives them; NA when unset). Then n_pu, n_themes, selected
+# (planning units), area_km2, perimeter_km, goals_met and
+# mean_goal_attained (the mean of themes$attained).
 summarise_result <- function(opt, result, themes) {
   weights <- stats::setNames(opt$factors, opt$weights)
   settings <- list(
