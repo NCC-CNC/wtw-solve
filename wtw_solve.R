@@ -82,3 +82,11 @@ log_msg(
   " planning units selected | ",
   round(as.numeric(Sys.time() - t0, units = "secs"), 1), " s"
 )
+
+# Outputs ---------------------------------------------------------------------
+t0 <- Sys.time()
+write_outputs(opt, data, result)
+log_msg(
+  opt, "outputs written: ", opt$out_dir, " | ",
+  round(as.numeric(Sys.time() - t0, units = "secs"), 1), " s"
+)

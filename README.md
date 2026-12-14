@@ -12,7 +12,7 @@ will use (every theme layer, and the weights, includes and excludes chosen),
 checking each one as it is read, and builds the solve settings (theme goals
 with overrides applied, weight factors, includes, excludes and parameters),
 then solves with wheretowork's `min_set_result()` (or
-`min_shortfall_result()` with `--budget`). Outputs are not written yet.
+`min_shortfall_result()` with `--budget`), and writes the outputs.
 
 ## Requirements
 
@@ -87,6 +87,24 @@ first lines give the host, process id and every setting. Gurobi's log goes
 to the console unless `--quiet`. With `--logfile`, it is also appended to
 that file when the solve ends (not as it runs), between the script's
 messages.
+
+## Outputs
+
+Written to `--out_dir` (created if missing; files already there are
+replaced):
+
+| File | Contents |
+|---|---|
+| `solution.tif` | The solution on `planning_units.tif`'s grid: 1 selected, 0 not, NA outside the planning units (`INT1U`) |
+| `solution.rds` | The solution vector, one value per planning unit (usable as `--start_solution`) |
+| `result.rds` | wheretowork's Result object (area and perimeter in m² and m) |
+| `theme_coverage.csv` | Per theme layer: `id`, `goal`, `current`, `total`, `held`, `coverage`, `met` (coverage >= goal), `attained` (coverage / goal, capped at 1) |
+| `weight_coverage.csv` | Per weight layer: `id`, `factor`, `held`, `coverage` |
+| `include_coverage.csv`, `exclude_coverage.csv` | Per layer: `id`, `coverage` |
+| `result.csv` | One row: the settings, then `n_pu`, `n_themes`, `selected`, `area_km2`, `perimeter_km`, `goals_met`, `mean_goal_attained` |
+
+Coverage files have a header only when no layers of that type are in use.
+`held` is in the layer's own units.
 
 ## Settings file
 
