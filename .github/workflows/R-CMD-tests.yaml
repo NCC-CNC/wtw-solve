@@ -11,7 +11,10 @@ on:
 
 jobs:
   tests:
-    runs-on: ubuntu-latest
+    # pinned (as wheretowork): on ubuntu-latest (26.04) Posit Package Manager
+    # has no binaries for the locked versions, and later and readxl don't
+    # compile with its GCC 15. 22.04 is also the Docker image's Ubuntu.
+    runs-on: ubuntu-22.04
     env:
       GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
     steps:
@@ -24,7 +27,8 @@ jobs:
             libcurl4-openssl-dev libssl-dev libxml2-dev libudunits2-dev \
             libgdal-dev libgeos-dev libproj-dev libglpk-dev libgmp3-dev \
             libpng-dev zlib1g-dev libharfbuzz-dev libfribidi-dev \
-            libfontconfig1-dev
+            libfontconfig1-dev libuv1-dev \
+            coinor-libcbc-dev coinor-libclp-dev
 
       - uses: r-lib/actions/setup-r@v2
         with:
