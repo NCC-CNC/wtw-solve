@@ -6,8 +6,9 @@
 # layers: read_data_dir()'s layers
 # data: load_data()'s result
 #
-# Every layer loaded is in use, so every status is TRUE. Theme goals are
-# --goals (layers.csv's goal column for default), then --goal_overrides,
+# Theme statuses are --themes': a theme layer switched off has a target of its
+# limit, 0. The other layers loaded are all in use (status TRUE). Theme goals
+# are --goals (layers.csv's goal column for default), then --goal_overrides,
 # a layer's beating its theme's (see theme_goals()). current is the share
 # of each theme in the planning units the includes cover, as the app
 # calculates it (wheretowork::calculate_coverage(), excludes ignored);
@@ -26,7 +27,7 @@ build_settings <- function(opt, layers, data) {
   theme_layers <- layers[match(ids, layers$name), ]
   covered <- as.numeric(Matrix::colSums(data$include > 0.5) > 0.5)
   theme <- tibble::tibble(
-    id = ids, name = ids, status = TRUE,
+    id = ids, name = ids, status = chosen_themes(theme_layers, opt$themes),
     goal = theme_goals(theme_layers, opt$goals, opt$goal_overrides),
     current = unname(wheretowork::calculate_coverage(covered, data$theme)),
     limit = 0, total = unname(Matrix::rowSums(data$theme))
@@ -95,9 +96,9 @@ override_sources <- function(theme_layers, goal_overrides) {
   )
 }
 
-# A one-line summary of build_settings()'s result, for the log: theme count
-# and goal range (3 significant figures), weight, include and exclude
-# counts, and the parameters.
+# A one-line summary of build_settings()'s result, for the log: count and goal
+# range (3 significant figures) of the themes switched on ("2 of 3 themes" when
+# some are off), weight, include and exclude counts, and the parameters.
 #
 # settings: build_settings()'s result
 #
@@ -105,13 +106,14 @@ override_sources <- function(theme_layers, goal_overrides) {
 # 0 weights, 1 includes, 0 excludes | spatial clustering on (10),
 # overlap off".
 describe_settings <- function(settings) {
-  goal <- signif(settings$theme$goal, 3)
+  on <- settings$theme$status
+  goal <- signif(settings$theme$goal[on], 3)
   spatial <- settings$parameters[[1]]
   overlap <- settings$parameters[[2]]
   paste0(
-    nrow(settings$theme), " themes (goals ", min(goal), " to ", max(goal),
-    ", median ", stats::median(goal), "), ", nrow(settings$weight),
-    " weights, ", nrow(settings$include), " includes, ",
+    sum(on), if (!all(on)) paste(" of", length(on)), " themes (goals ",
+    min(goal), " to ", max(goal), ", median ", stats::median(goal), "), ",
+    nrow(settings$weight), " weights, ", nrow(settings$include), " includes, ",
     nrow(settings$exclude), " excludes | spatial clustering ",
     if (spatial$status) "on" else "off", " (", spatial$value, "), overlap ",
     if (overlap$status) "on" else "off"
@@ -120,7 +122,7 @@ describe_settings <- function(settings) {
 
 # The goal overrides applied, for the log: each --goal_overrides entry with
 # the number of theme layers it set (a layer named beats its theme, so a
-# theme's count leaves those out).
+# theme's count leaves those out, as it does layers switched off).
 #
 # layers: read_data_dir()'s layers
 # settings: build_settings()'s result
@@ -131,6 +133,7 @@ describe_settings <- function(settings) {
 describe_overrides <- function(layers, settings, goal_overrides) {
   theme_layers <- layers[match(settings$theme$id, layers$name), ]
   source <- override_sources(theme_layers, goal_overrides)
+  source <- source[settings$theme$status]
   n <- tabulate(
     match(source, names(goal_overrides)), length(goal_overrides)
   )

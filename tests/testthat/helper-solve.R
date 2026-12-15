@@ -46,7 +46,7 @@ solve_layers <- function() {
 solve_opt <- function(...) {
   utils::modifyList(
     list(
-      goals = "default",
+      themes = "default", goals = "default",
       goal_overrides = numeric(0), boundary_gap = 0,
       weights = character(0), factors = numeric(0),
       override_includes = FALSE, threads = 1L, gurobi_2 = list(),

@@ -58,8 +58,9 @@ test_that("theme goals", {
 check <- function(...) {
   opt <- utils::modifyList(
     list(
-      goal_overrides = numeric(0), weights = character(0),
-      includes = "default", excludes = "default", override_includes = FALSE
+      themes = "default", goal_overrides = numeric(0),
+      weights = character(0), includes = "default", excludes = "default",
+      override_includes = FALSE
     ),
     list(...)
   )
@@ -73,6 +74,7 @@ test_that("known names pass", {
     includes = "I_D", excludes = "E_E", override_includes = TRUE
   ))
   expect_null(check(includes = character(0), excludes = character(0)))
+  expect_null(check(themes = c("T_A", "Th 1")))
 })
 
 test_that("unknown or wrong-type names stop, all listed", {
@@ -95,11 +97,48 @@ test_that("unknown or wrong-type names stop, all listed", {
   )
 })
 
+test_that("themes: unknown names, and overrides of themes switched off", {
+  expect_error(
+    check(themes = c("Th 1", "W_C", "X")),
+    "--themes, not theme layers or themes in layers.csv: W_C, X$"
+  )
+  expect_null(check(themes = "T_A", goal_overrides = c("Th 1" = 0.5)))
+  expect_error(
+    check(themes = "T_A", goal_overrides = c(T_A = 0.5, T_B = 0.5)),
+    "--goal_overrides, switched off by --themes: T_B$"
+  )
+})
+
+test_that("chosen_themes: by layer, theme or both", {
+  l <- data.frame(
+    name = c("T_A", "T_B", "T_C", "T_D"),
+    theme = c("Th 1", "Th 1", "Th 2", "Th 3")
+  )
+  expect_equal(chosen_themes(l, "default"), rep(TRUE, 4))
+  expect_equal(chosen_themes(l, "Th 1"), c(TRUE, TRUE, FALSE, FALSE))
+  expect_equal(chosen_themes(l, "T_B"), c(FALSE, TRUE, FALSE, FALSE))
+  expect_equal(chosen_themes(l, c("Th 1", "T_C")), c(TRUE, TRUE, TRUE, FALSE))
+})
+
+test_that("themes: a trailing space in layers.csv's theme is needed", {
+  l <- layers()
+  l$theme[2] <- "Th 2 "
+  x <- read_data_dir(write_data_dir(l))$layers
+  opt <- list(
+    themes = "Th 2 ", goal_overrides = numeric(0), weights = character(0),
+    includes = "default", excludes = "default", override_includes = FALSE
+  )
+  expect_null(check_layer_names(opt, x))
+  expect_equal(chosen_themes(x[1:2, ], "Th 2 "), c(FALSE, TRUE))
+  opt$themes <- "Th 2"
+  expect_error(check_layer_names(opt, x), "--themes, .*: Th 2$")
+})
+
 test_that("override_includes needs the project's layers", {
   l <- layers()[layers()$type != "exclude", ]
   layers_no_e <- read_data_dir(write_data_dir(l))$layers
   opt <- list(
-    goal_overrides = numeric(0), weights = character(0),
+    themes = "default", goal_overrides = numeric(0), weights = character(0),
     includes = "default", excludes = "default", override_includes = TRUE
   )
   expect_error(

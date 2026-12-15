@@ -40,7 +40,8 @@ settings_data <- function(weights = c("W_1", "W_2"), includes = "I_1",
 settings_opt <- function(...) {
   utils::modifyList(
     list(
-      goals = "default", goal_overrides = numeric(0), boundary_gap = 0,
+      themes = "default", goals = "default", goal_overrides = numeric(0),
+      boundary_gap = 0,
       weights = c("W_2", "W_1"), factors = c(-50, 100),
       override_includes = FALSE
     ),
@@ -62,6 +63,21 @@ test_that("theme settings", {
   expect_equal(x$theme$total, c(4, 6, 5))
   # the include covers planning unit 1 only
   expect_equal(x$theme$current, c(1 / 4, 0, 1))
+})
+
+test_that("theme status: themes switched off", {
+  x <- build_settings(
+    settings_opt(themes = c("T_B", "Th 2"), goal_overrides = c("Th 1" = 0.4)),
+    settings_layers(), settings_data()
+  )
+  expect_equal(x$theme$status, c(FALSE, TRUE, TRUE))
+  expect_match(
+    describe_settings(x), "^2 of 3 themes \\(goals 0.4 to 1, median 0.7\\)"
+  )
+  expect_equal(
+    describe_overrides(settings_layers(), x, c("Th 1" = 0.4)),
+    "Th 1=0.4 (1 layers)"
+  )
 })
 
 test_that("current without includes", {

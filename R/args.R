@@ -14,12 +14,12 @@ wtw_parser <- function() {
         help = paste(
           "A YAML file of settings for this run, with these options' long",
           "names as keys (e.g. boundary_gap: 0.1). goal_overrides, weights",
-          "and gurobi_2 can be mappings (NAME: value), and weights, includes",
-          "and excludes lists of names. Relative paths in it are relative to",
-          "its folder. Options given here override its settings. Several",
-          "comma-separated files make a batch: one run per file, in order,",
-          "as if the script were called once per file. A run that fails is",
-          "logged and the next one runs"
+          "and gurobi_2 can be mappings (NAME: value), and themes, weights,",
+          "includes and excludes lists of names. Relative paths in it are",
+          "relative to its folder. Options given here override its settings.",
+          "Several comma-separated files make a batch: one run per file, in",
+          "order, as if the script were called once per file. A run that fails",
+          "is logged and the next one runs"
         )
       ),
       option(c("-d", "--data_dir"),
@@ -33,6 +33,18 @@ wtw_parser <- function() {
       option(c("-o", "--out_dir"),
         type = "character",
         help = "Required, here or in --config: output directory path"
+      ),
+      option("--themes",
+        type = "character",
+        help = paste(
+          "Themes to switch on. \"default\": all of the project's. Or",
+          "comma-separated names of theme layers, whole themes or both, as in",
+          "layers.csv's name or theme column (e.g.",
+          "\"NCC SDM,T_NAT_ECCC_CH_END_COSEWIC_1022\"): only those. Quote the",
+          "value when a name has spaces. The others are switched off, as in",
+          "the app: they have no goal, but their coverage is still reported",
+          "and they still influence clustering [default: default]"
+        )
       ),
       option(c("-g", "--goals"),
         type = "character",
@@ -228,11 +240,12 @@ script_logfile <- function(args) {
 #
 # Returns a named list of typed values. Unset optional values are NULL
 # (budget, time_limit_1, time_limit_2, cache_dir, logfile), as is gap_2
-# without clustering. goals is "default" or a number; goal_overrides is a
-# named numeric vector of layer or theme goals (empty when none). includes
-# and excludes are "default" (all of the project's) or a character vector of
-# layer names (empty for none); override_includes and quiet are TRUE or
-# FALSE. Paths are absolute.
+# without clustering. themes is "default" (all of the project's) or a
+# character vector of theme layer and theme names. goals is "default" or a
+# number; goal_overrides is a named numeric vector of layer or theme goals
+# (empty when none). includes and excludes are "default" (all of the
+# project's) or a character vector of layer names (empty for none);
+# override_includes and quiet are TRUE or FALSE. Paths are absolute.
 parse_args <- function(args, config = NULL) {
   parser <- wtw_parser()
   # settings: the defaults, then the config file's, then the command line's
@@ -246,8 +259,9 @@ parse_args <- function(args, config = NULL) {
   from_file <- if (is.null(config)) list() else read_config(config, keys)
   cli$config <- NULL
   defaults <- list(
-    goals = "default", includes = "default", excludes = "default",
-    boundary_gap = 0, threads = 1, override_includes = FALSE, quiet = FALSE
+    themes = "default", goals = "default", includes = "default",
+    excludes = "default", boundary_gap = 0, threads = 1,
+    override_includes = FALSE, quiet = FALSE
   )
   opt <- utils::modifyList(utils::modifyList(defaults, from_file), cli)
 
@@ -365,13 +379,13 @@ parse_args <- function(args, config = NULL) {
   factors <- unname(w)
 
   # includes and excludes: "default", "none" -> character(0), or layer names
-  # (a repeated name is kept once)
-  layer_names <- function(name) {
+  # (a repeated name is kept once). trim: the side(s) to trim spaces from
+  layer_names <- function(name, trim = "both") {
     val <- opt[[name]]
     if (val %in% c("default", "none")) {
       return(if (val == "none") character(0) else val)
     }
-    out <- trimws(strsplit(val, ",")[[1]])
+    out <- trimws(strsplit(val, ",")[[1]], trim)
     invalid_names <- !length(out) || any(!nzchar(out)) ||
       any(out %in% c("default", "none"))
     if (invalid_names) {
@@ -381,6 +395,11 @@ parse_args <- function(args, config = NULL) {
     }
     unique(out)
   }
+  if (identical(opt$themes, "none")) {
+    stop("--themes must be default or comma-separated layer or theme names")
+  }
+  # (a theme name can end in a space, kept as in --goal_overrides)
+  themes <- layer_names("themes", trim = "left")
   includes <- layer_names("includes")
   excludes <- layer_names("excludes")
   # (no overlap without includes or excludes)
@@ -422,7 +441,7 @@ parse_args <- function(args, config = NULL) {
 
   list(
     data_dir = data_dir, out_dir = out_dir,
-    goals = goals, goal_overrides = goal_overrides,
+    themes = themes, goals = goals, goal_overrides = goal_overrides,
     boundary_gap = boundary_gap,
     weights = weights, factors = factors,
     includes = includes, excludes = excludes,
@@ -464,7 +483,7 @@ read_config <- function(path, keys) {
   )
   paths <- c("data_dir", "out_dir", "cache_dir", "logfile")
   pairs <- c("goal_overrides", "weights", "gurobi_2")
-  lists <- c("weights", "includes", "excludes")
+  lists <- c("themes", "weights", "includes", "excludes")
   out <- list()
   for (name in names(x)) {
     val <- x[[name]]

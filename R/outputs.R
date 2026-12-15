@@ -51,14 +51,16 @@ write_outputs <- function(opt, data, result) {
 # data: load_data()'s result
 # result: solve_wtw()'s result
 #
-# Returns a data frame: id, goal, current and total (from the Result's theme
-# settings), held (the amount in the selected planning units), coverage
-# (held / total, as wheretowork calculates it), met (coverage >= goal) and
-# attained (coverage / goal, capped at 1).
+# Returns a data frame: id, status (FALSE when switched off by --themes), goal,
+# current and total (from the Result's theme settings), held (the amount in the
+# selected planning units), coverage (held / total, as wheretowork calculates
+# it), met (coverage >= goal) and attained (coverage / goal, capped at 1).
+# goal, met and attained are NA for theme layers switched off.
 theme_coverage <- function(data, result) {
   s <- result$theme_settings
   out <- data.frame(
-    id = s$id, goal = s$goal, current = s$current, total = s$total,
+    id = s$id, status = s$status, goal = ifelse(s$status, s$goal, NA_real_),
+    current = s$current, total = s$total,
     held = as.numeric(data$theme %*% result$values),
     coverage = unname(result$theme_coverage[s$id])
   )
@@ -100,16 +102,18 @@ lock_coverage <- function(settings, coverage) {
 # result: solve_wtw()'s result
 # themes: theme_coverage()'s result
 #
-# Returns a one-row data frame. Settings: goals, goal_overrides,
+# Returns a one-row data frame. Settings: themes, goals, goal_overrides,
 # boundary_gap, weights, includes, excludes, override_includes, budget,
 # threads, gurobi_2, gap_1, gap_2, time_limit_1, time_limit_2 (as
-# format_value() gives them; NA when unset). Then n_pu, n_themes, selected
-# (planning units), area_km2, perimeter_km, goals_met and
-# mean_goal_attained (the mean of themes$attained).
+# format_value() gives them; NA when unset). Then n_pu, n_themes (switched
+# on), selected (planning units), area_km2, perimeter_km, goals_met and
+# mean_goal_attained (the mean of themes$attained), the last two of the themes
+# switched on.
 summarise_result <- function(opt, result, themes) {
   weights <- stats::setNames(opt$factors, opt$weights)
   settings <- list(
-    goals = opt$goals, goal_overrides = opt$goal_overrides,
+    themes = opt$themes, goals = opt$goals,
+    goal_overrides = opt$goal_overrides,
     boundary_gap = opt$boundary_gap, weights = weights,
     includes = opt$includes, excludes = opt$excludes,
     override_includes = opt$override_includes, budget = opt$budget,
@@ -119,10 +123,11 @@ summarise_result <- function(opt, result, themes) {
   )
   settings <- lapply(settings, setting_value)
   data.frame(c(settings, list(
-    n_pu = length(result$values), n_themes = nrow(themes),
+    n_pu = length(result$values), n_themes = sum(themes$status),
     selected = sum(result$values), area_km2 = result$area / 1e6,
-    perimeter_km = result$perimeter / 1e3, goals_met = sum(themes$met),
-    mean_goal_attained = mean(themes$attained)
+    perimeter_km = result$perimeter / 1e3,
+    goals_met = sum(themes$met, na.rm = TRUE),
+    mean_goal_attained = mean(themes$attained, na.rm = TRUE)
   )))
 }
 

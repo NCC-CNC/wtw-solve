@@ -19,6 +19,7 @@ test_that("defaults", {
   x <- args()
   expect_equal(x$data_dir, data_dir)
   expect_equal(x$out_dir, out_dir)
+  expect_identical(x$themes, "default")
   expect_identical(x$goals, "default")
   expect_equal(x$goal_overrides, numeric(0))
   expect_equal(x$boundary_gap, 0)
@@ -102,6 +103,17 @@ test_that("weights and factors", {
   # (optparse strips a trailing "=" from --weights=a=, so only the spaced
   # form reaches the parser with it)
   expect_error(args("-w", "a="), "bad --weights entry")
+})
+
+test_that("themes", {
+  arg <- function(val) args(paste0("--themes=", val))$themes
+  expect_identical(arg("default"), "default")
+  expect_identical(arg("NCC SDM, T_A,T_A"), c("NCC SDM", "T_A"))
+  # trailing spaces are kept
+  expect_identical(arg("NSC SAR , T_A"), c("NSC SAR ", "T_A"))
+  for (val in c("none", "a,,b", ",a", "a,none", "default,a")) {
+    expect_error(arg(val), "--themes must be", label = val)
+  }
 })
 
 test_that("includes and excludes", {
@@ -280,6 +292,12 @@ test_that("config settings", {
   expect_equal(x$factors, c(100, 100))
   expect_equal(x$goal_overrides, c(A = 0.3, B = 0.5))
   expect_identical(x$includes, "i1")
+  x <- args(config = config(c("themes:", "  - NCC SDM", "  - T_A")))
+  expect_identical(x$themes, c("NCC SDM", "T_A"))
+  x <- args(config = config(c("themes:", "  - \"NSC SAR \"", "  - T_A")))
+  expect_identical(x$themes, c("NSC SAR ", "T_A"))
+  x <- args(config = config("themes: NCC SDM"))
+  expect_identical(x$themes, "NCC SDM")
   # an empty file sets nothing
   x <- args(config = config(""))
   expect_identical(x$goals, "default")
