@@ -24,3 +24,13 @@ test_that("parse_row_names", {
   expect_identical(parse_row_names(matrix(0, 0, 2)), character(0))
   expect_identical(parse_row_names(matrix(1:4, 2)), character(0))
 })
+
+test_that("absolute_path", {
+  dir <- normalizePath(tempfile("abs"), "/", mustWork = FALSE)
+  dir.create(dir)
+  old_wd <- setwd(dir)
+  on.exit(setwd(old_wd))
+  # relative paths that don't exist yet are made absolute too
+  expect_equal(absolute_path("new/run.log"), file.path(dir, "new/run.log"))
+  expect_equal(absolute_path(file.path(dir, "x")), file.path(dir, "x"))
+})

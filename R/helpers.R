@@ -37,3 +37,15 @@ parse_row_names <- function(x) {
   out <- rownames(x)
   if (is.null(out)) character(0) else out
 }
+
+# A path made absolute. normalizePath() only does this on Windows for a path
+# that doesn't exist yet; elsewhere it returns the path as given.
+#
+# path: the path, absolute or relative to the working directory
+#
+# Returns the absolute path, normalized, with "/" separators.
+absolute_path <- function(path) {
+  path <- path.expand(path)
+  if (!grepl("^([A-Za-z]:)?[/\\\\]", path)) path <- file.path(getwd(), path)
+  normalizePath(path, "/", mustWork = FALSE)
+}

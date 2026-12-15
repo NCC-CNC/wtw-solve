@@ -208,7 +208,7 @@ script_logfile <- function(args) {
   if (is.null(cli$logfile)) {
     return(NULL)
   }
-  normalizePath(cli$logfile, "/", mustWork = FALSE)
+  absolute_path(cli$logfile)
 }
 
 # Parse and validate the script's command-line arguments for one run.
@@ -410,14 +410,14 @@ parse_args <- function(args, config = NULL) {
   if (!dir.exists(opt$data_dir)) stop("data_dir not found: ", opt$data_dir)
   data_dir <- normalizePath(opt$data_dir, "/")
   if (is.null(opt$out_dir)) stop("--out_dir is required")
-  out_dir <- normalizePath(opt$out_dir, "/", mustWork = FALSE)
+  out_dir <- absolute_path(opt$out_dir)
   cache_dir <- NULL
   if (!is.null(opt$cache_dir)) {
-    cache_dir <- normalizePath(opt$cache_dir, "/", mustWork = FALSE)
+    cache_dir <- absolute_path(opt$cache_dir)
   }
   logfile <- NULL
   if (!is.null(opt$logfile)) {
-    logfile <- normalizePath(opt$logfile, "/", mustWork = FALSE)
+    logfile <- absolute_path(opt$logfile)
   }
 
   list(
