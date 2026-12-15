@@ -197,3 +197,14 @@ settings file must be in a mounted folder (for example
 ```
 Rscript tests/testthat.R
 ```
+
+GitHub Actions ([R-CMD-tests.yaml](.github/workflows/R-CMD-tests.yaml)) runs
+the tests and lintr on ubuntu for pushes and pull requests to main. Gurobi
+isn't installed there, so the solve and output tests are skipped: run those
+locally. The lint step only reports, and never fails the build.
+
+[docker-build.yaml](.github/workflows/docker-build.yaml) builds the Docker
+image (without pushing it) and runs it with `--help`, which checks the gurobi
+R package loads. It runs when `Dockerfile`, `renv.lock` or `.dockerignore`
+change on main or in a pull request, and weekly (Sunday 06:00 UTC) without
+the layer cache.

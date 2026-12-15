@@ -1,0 +1,52 @@
+# Tests and lint (report only) on ubuntu. Gurobi isn't installed, so the
+# tests that need it (test_solve.R, test_outputs.R) are skipped.
+name: R-CMD-tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    env:
+      GITHUB_PAT: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system libraries
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libcurl4-openssl-dev libssl-dev libxml2-dev libudunits2-dev \
+            libgdal-dev libgeos-dev libproj-dev libglpk-dev libgmp3-dev \
+            libpng-dev zlib1g-dev libharfbuzz-dev libfribidi-dev \
+            libfontconfig1-dev
+
+      - uses: r-lib/actions/setup-r@v2
+        with:
+          r-version: renv
+          use-public-rspm: true
+
+      - uses: r-lib/actions/setup-renv@v2
+
+      # testthat and lintr aren't in renv.lock
+      - name: Install testthat and lintr
+        run: Rscript -e 'renv::install(c("testthat", "lintr"))'
+
+      - name: Tests
+        run: Rscript tests/testthat.R
+
+      # report only: lintr always reports object_usage warnings for functions
+      # sourced from other R/ files
+      - name: Lint
+        continue-on-error: true
+        run: |
+          Rscript -e '
+            print(lintr::lint_dir("R"))
+            print(lintr::lint_dir("tests"))
+            print(lintr::lint("wtw_solve.R"))
+          '
