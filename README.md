@@ -143,6 +143,55 @@ It's the same as calling the script once per file, in order:
 - Without `--logfile` on the command line, a `logfile` in a file is
   written as in a run on its own: replaced when its run starts.
 
+## Docker
+
+The image `naturecons/wtw-solve` has R 4.4.1, the `renv.lock` packages and
+Gurobi 12.0.0. Build it from the repo root, for example in bash:
+
+```
+GITHUB_PAT=$(gh auth token) \
+  docker build --secret id=GITHUB_PAT,env=GITHUB_PAT -t naturecons/wtw-solve .
+```
+
+or in PowerShell:
+
+```powershell
+$env:GITHUB_PAT = gh auth token
+docker build --secret id=GITHUB_PAT,env=GITHUB_PAT -t naturecons/wtw-solve .
+```
+
+The GitHub token is passed as a build secret, so it is not stored in the
+image. renv uses it to download the GitHub packages (`constechr`,
+`wheretowork`, `rcbc`, `leaflet`, `leaflet.extras2`), which often fail
+without one. It needs no scopes.
+The token is optional. Without it, the build still runs, unauthenticated:
+
+```
+docker build -t naturecons/wtw-solve .
+```
+
+renv's package cache is kept between builds as a Docker build cache, so a
+rebuild after a failed download reuses the packages that already
+downloaded or built. `docker builder prune` clears it.
+
+Arguments after the image name go to the script, as with `Rscript
+wtw_solve.R` (with none, it prints `--help`). Mount the data, an output
+folder and the Gurobi licence, and pass the licence's path in
+`GRB_LICENSE_FILE`:
+
+```
+docker run --rm \
+  -v /path/to/data:/data:ro \
+  -v /path/to/runs:/out \
+  -v /path/to/gurobi.lic:/licence/gurobi.lic:ro \
+  -e GRB_LICENSE_FILE=/licence/gurobi.lic \
+  naturecons/wtw-solve --data_dir=/data --out_dir=/out/run1 --threads=4
+```
+
+Paths in arguments and settings files are paths inside the container. A
+settings file must be in a mounted folder (for example
+`--config=/out/run1.yaml`).
+
 ## Tests
 
 ```

@@ -1,0 +1,5 @@
+*
+!Dockerfile
+!renv.lock
+!wtw_solve.R
+!R/
