@@ -45,6 +45,7 @@ Rscript wtw_solve.R --config=examples/config.yaml --boundary_gap=0.2
 | `--config` | | YAML settings file for this run, or several, comma-separated (a batch) |
 | `--data_dir` | `-d` | Required: the sparse project's `wtw/` folder |
 | `--out_dir` | `-o` | Required: output folder |
+| `--themes` | | Themes to switch on: `default` (all of the project's), or names of theme layers, whole themes or both |
 | `--goals` | `-g` | `default` (the project's goals) or one proportion for every theme layer |
 | `--goal_overrides` | `-v` | Goals for named themes or layers (`NAME=value,...`); a layer beats its theme |
 | `--weights` | `-w` | Weight layers to switch on, `NAME` or `NAME=factor` (-100 to 100, not 0; default 100) |
@@ -64,9 +65,10 @@ Rscript wtw_solve.R --config=examples/config.yaml --boundary_gap=0.2
 Options that would be ignored are refused: `--gap_2`, `--time_limit_2`
 and `--gurobi_2` without clustering. Layer and
 theme names are as in the project's `layers.csv` (`name` and `theme`
-columns), and are checked against it by type before solving: goal
+columns), and are checked against it by type before solving: themes and goal
 overrides name theme layers or themes, and weights, includes and excludes
-name layers of that type. `--override_includes` is refused when the project
+name layers of that type. Goal overrides for themes switched off by
+`--themes` are refused. `--override_includes` is refused when the project
 has no include or exclude layers. On the command line, quote values with
 names that have spaces:
 
@@ -81,6 +83,25 @@ to the console unless `--quiet`. With `--logfile`, it is also appended to
 that file when the solve ends (not as it runs), between the script's
 messages.
 
+### Choosing themes
+
+`--themes` takes whole themes, single theme layers, or a mix: a layer is
+switched on if it, or its theme, is named. For example, every NCC SDM layer
+plus one critical habitat layer:
+
+```
+Rscript wtw_solve.R -d DIR -o DIR --themes="NCC SDM,T_NAT_ECCC_CH_END_COSEWIC_1022"
+```
+
+Names must match `layers.csv` exactly, including any space at the end of a
+theme name (as for `--goal_overrides`). In a settings file, quote a name that
+ends in a space: `- "NSC SAR "`.
+
+The other theme layers are switched off as in the app: they are still loaded,
+but have no goal. Their coverage is still reported, and they still influence
+clustering. They don't count in `n_themes`, `goals_met` or
+`mean_goal_attained`.
+
 ## Outputs
 
 Written to `--out_dir` (created if missing; files already there are
@@ -91,7 +112,7 @@ replaced):
 | `solution.tif` | The solution on `planning_units.tif`'s grid: 1 selected, 0 not, NA outside the planning units (`INT1U`) |
 | `solution.rds` | The solution vector, one value per planning unit |
 | `result.rds` | wheretowork's Result object (area and perimeter in m² and m) |
-| `theme_coverage.csv` | Per theme layer: `id`, `goal`, `current`, `total`, `held`, `coverage`, `met` (coverage >= goal), `attained` (coverage / goal, capped at 1) |
+| `theme_coverage.csv` | Per theme layer: `id`, `status` (`FALSE` when switched off by `--themes`), `goal`, `current`, `total`, `held`, `coverage`, `met` (coverage >= goal), `attained` (coverage / goal, capped at 1); `goal`, `met` and `attained` are `NA` when switched off |
 | `weight_coverage.csv` | Per weight layer: `id`, `factor`, `held`, `coverage` |
 | `include_coverage.csv`, `exclude_coverage.csv` | Per layer: `id`, `coverage` |
 | `result.csv` | One row: the settings, then `n_pu`, `n_themes`, `selected`, `area_km2`, `perimeter_km`, `goals_met`, `mean_goal_attained` |
@@ -105,8 +126,9 @@ A YAML file with the long option names as keys, one file per run. See
 [examples/config.yaml](examples/config.yaml) for every setting.
 
 - `goal_overrides`, `weights` and `gurobi_2` can be mappings (`NAME: value`),
-  and `weights`, `includes` and `excludes` lists of names. Names with spaces
-  need no quotes. The command line's comma-separated forms work too.
+  and `themes`, `weights`, `includes` and `excludes` lists of names. Names
+  with spaces need no quotes. The command line's comma-separated forms work
+  too.
 - Paths can be full, or relative to the file's folder.
 - Leave a setting out to use its default.
 

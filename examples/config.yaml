@@ -18,6 +18,14 @@ data_dir: /data/national/wtw
 # Output folder for this run
 out_dir: /runs/example
 
+# Themes ----------------------------------------------------------------------
+# default: all of the project's; or a list of theme layers, whole themes or
+# both, to switch on only those, e.g.
+# themes:
+#   - NCC SDM
+#   - T_NAT_ECCC_CH_END_COSEWIC_1022
+themes: default
+
 # Goals -----------------------------------------------------------------------
 # default: the project's goals (layers.csv's goal column), or one proportion
 # for every theme layer, e.g. 0.2

@@ -8,6 +8,16 @@ test_that("min set solve", {
   expect_equal(r$values[4], 0)
 })
 
+test_that("themes: those switched off have no goal", {
+  # T_B is the only theme needing more than the include
+  for (budget in list(NULL, 0.5)) {
+    r <- run_solve(solve_opt(themes = c("T_A", "T_C"), budget = budget))
+    expect_equal(r$theme_settings$status, c(TRUE, FALSE, TRUE))
+    expect_equal(r$values[1], 1)
+    if (is.null(budget)) expect_equal(sum(r$values), 1)
+  }
+})
+
 test_that("clustering solve", {
   r <- run_solve(solve_opt(boundary_gap = 0.1, gap_2 = 0))
   expect_equal(r$values[1], 1)

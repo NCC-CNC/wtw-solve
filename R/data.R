@@ -25,10 +25,11 @@ read_data_dir <- function(data_dir) {
   list(layers = layers)
 }
 
-# Check the layer and theme names given to --goal_overrides, --weights,
-# --includes and --excludes against layers.csv, by type: goal_overrides
-# names a theme layer (name column) or a theme (theme column); weights,
-# includes and excludes name layers of type weight, include and exclude.
+# Check the layer and theme names given to --themes, --goal_overrides,
+# --weights, --includes and --excludes against layers.csv, by type: themes and
+# goal_overrides name theme layers (name column) or themes (theme column);
+# weights, includes and excludes name layers of type weight, include and
+# exclude. Also refuses goal_overrides with no theme layer switched on.
 # Also refuses --override_includes when includes or excludes are default
 # and the project has no layers of that type.
 #
@@ -40,6 +41,11 @@ check_layer_names <- function(opt, layers) {
   themes <- layers$type == "theme"
   # names given and the names allowed
   checks <- list(
+    list(
+      "themes", given_names(opt$themes),
+      c(layers$name[themes], layers$theme[themes]),
+      "not theme layers or themes"
+    ),
     list(
       "goal_overrides", names(opt$goal_overrides),
       c(layers$name[themes], layers$theme[themes]),
@@ -70,6 +76,15 @@ check_layer_names <- function(opt, layers) {
   }
   if (length(errors)) stop(paste(errors, collapse = "\n"))
 
+  on <- layers[themes & chosen_themes(layers, opt$themes), ]
+  ignored <- setdiff(names(opt$goal_overrides), c(on$name, on$theme))
+  if (length(ignored)) {
+    stop(
+      "--goal_overrides, switched off by --themes: ",
+      paste(ignored, collapse = ", ")
+    )
+  }
+
   # (parse_args() refuses includes or excludes none)
   if (opt$override_includes) {
     for (type in c("include", "exclude")) {
@@ -87,8 +102,9 @@ check_layer_names <- function(opt, layers) {
 }
 
 # Load the matrices and planning unit data for the solve, keeping only the
-# layers in use: every theme layer, the weights in --weights, and the
-# includes and excludes chosen (all of the project's for default).
+# layers in use: every theme layer (those --themes switches off included, as
+# in the app), the weights in --weights, and the includes and excludes chosen
+# (all of the project's for default).
 #
 # opt: parse_args()'s result
 # layers: read_data_dir()'s layers
@@ -143,4 +159,17 @@ given_names <- function(x) if (!identical(x, "default")) x
 # Returns a logical vector, one element per layer.
 chosen_layers <- function(layers, x, type) {
   layers$type == type & (identical(x, "default") | layers$name %in% x)
+}
+
+# Which theme layers are switched on by --themes: those named, or whose theme
+# is.
+#
+# theme_layers: the theme layers' rows of read_data_dir()'s layers
+# themes: parse_args()'s themes: theme layer and theme names, or "default"
+#   for all
+#
+# Returns a logical vector, one element per row.
+chosen_themes <- function(theme_layers, themes) {
+  identical(themes, "default") | theme_layers$name %in% themes |
+    theme_layers$theme %in% themes
 }

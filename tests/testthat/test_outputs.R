@@ -52,7 +52,7 @@ test_that("write_outputs writes the coverage files", {
   expect_equal(
     names(themes),
     c(
-      "id", "goal", "current", "total", "held", "coverage", "met",
+      "id", "status", "goal", "current", "total", "held", "coverage", "met",
       "attained"
     )
   )
@@ -80,14 +80,15 @@ test_that("write_outputs writes result.csv", {
   expect_equal(
     names(x),
     c(
-      "goals", "goal_overrides", "boundary_gap", "weights", "includes",
-      "excludes", "override_includes", "budget", "threads", "gurobi_2",
-      "gap_1", "gap_2", "time_limit_1", "time_limit_2", "n_pu", "n_themes",
-      "selected", "area_km2", "perimeter_km", "goals_met",
+      "themes", "goals", "goal_overrides", "boundary_gap", "weights",
+      "includes", "excludes", "override_includes", "budget", "threads",
+      "gurobi_2", "gap_1", "gap_2", "time_limit_1", "time_limit_2", "n_pu",
+      "n_themes", "selected", "area_km2", "perimeter_km", "goals_met",
       "mean_goal_attained"
     )
   )
   expect_equal(nrow(x), 1)
+  expect_equal(x$themes, "default")
   expect_equal(x$goal_overrides, "none")
   expect_equal(x$boundary_gap, 0.1)
   expect_equal(x$includes, "default")
@@ -106,7 +107,8 @@ test_that("theme_coverage: met and attained against the goal", {
   result <- list(
     values = c(1, 0, 0, 0),
     theme_settings = data.frame(
-      id = c("A", "B"), goal = c(0.5, 0.25), current = 0, total = c(2, 4)
+      id = c("A", "B"), status = TRUE, goal = c(0.5, 0.25), current = 0,
+      total = c(2, 4)
     ),
     theme_coverage = c(B = 0, A = 0.5)
   )
@@ -115,6 +117,22 @@ test_that("theme_coverage: met and attained against the goal", {
   expect_equal(x$coverage, c(0.5, 0))
   expect_equal(x$met, c(TRUE, FALSE))
   expect_equal(x$attained, c(1, 0))
+
+  # a theme switched off: coverage only, and not counted in result.csv
+  result$theme_settings$status <- c(TRUE, FALSE)
+  x <- theme_coverage(data, result)
+  expect_equal(x$status, c(TRUE, FALSE))
+  expect_equal(x$coverage, c(0.5, 0))
+  expect_equal(x$goal, c(0.5, NA))
+  expect_equal(x$met, c(TRUE, NA))
+  expect_equal(x$attained, c(1, NA))
+  result$area <- 1
+  result$perimeter <- 4
+  x <- summarise_result(solve_opt(themes = "A"), result, x)
+  expect_equal(x$themes, "A")
+  expect_equal(x$n_themes, 1)
+  expect_equal(x$goals_met, 1)
+  expect_equal(x$mean_goal_attained, 1)
 })
 
 test_that("weight_coverage: factor, held and coverage", {
