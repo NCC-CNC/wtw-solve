@@ -1,6 +1,6 @@
 # Solve a WTW min set prioritization straight from a project written by
 # wtw-data-prep2 (setup.toml output_format = "sparse" or "standard"), using
-# wheretowork's solver code (sparse-matrix-data branch).
+# wheretowork's solver code (dev branch).
 #
 #   Rscript wtw_solve.R --data_dir=DIR --out_dir=DIR [options]
 #   Rscript wtw_solve.R --config=FILE[,FILE...] [options]
