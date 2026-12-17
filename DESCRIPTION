@@ -1,5 +1,5 @@
 Type: project
-Description: Solve WTW prioritizations from wtw-data-prep2 sparse inputs.
+Description: Solve WTW prioritizations from wtw-data-prep2 projects.
 Imports:
     cachem,
     constechr,

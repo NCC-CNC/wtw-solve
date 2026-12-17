@@ -1,10 +1,11 @@
 # Write the run's outputs to --out_dir (created if missing; files already
 # there are replaced):
 #
-# - solution.tif: planning_units.tif's grid, 1 for selected planning units,
-#   0 for the others, NA outside the planning units (one layer, solution,
-#   INT1U). Each planning unit cell takes the solution value of the planning
-#   unit its planning_units.tif value names.
+# - solution.tif: the planning unit raster's grid, 1 for selected planning
+#   units, 0 for the others, NA outside the planning units (one layer,
+#   solution, INT1U). Each planning unit cell takes the solution value of the
+#   planning unit its value names. Not written for a standard project with a
+#   shapefile.
 # - solution.rds: result$values
 # - result.rds: the wheretowork Result (area and perimeter in m2 and m)
 # - theme_coverage.csv, weight_coverage.csv, include_coverage.csv,
@@ -20,14 +21,16 @@
 write_outputs <- function(opt, data, result) {
   dir.create(opt$out_dir, recursive = TRUE, showWarnings = FALSE)
 
-  pu <- terra::rast(file.path(opt$data_dir, "planning_units.tif"))
-  sol <- terra::rast(pu, nlyrs = 1, names = "solution")
-  cells <- terra::cells(pu)
-  sol[cells] <- result$values[terra::values(pu, mat = FALSE)[cells]]
-  terra::writeRaster(
-    sol, file.path(opt$out_dir, "solution.tif"),
-    datatype = "INT1U", overwrite = TRUE
-  )
+  pu <- data$planning_units
+  if (!is.null(pu)) {
+    sol <- terra::rast(pu, nlyrs = 1, names = "solution")
+    cells <- terra::cells(pu)
+    sol[cells] <- result$values[terra::values(pu, mat = FALSE)[cells]]
+    terra::writeRaster(
+      sol, file.path(opt$out_dir, "solution.tif"),
+      datatype = "INT1U", overwrite = TRUE
+    )
+  }
   saveRDS(result$values, file.path(opt$out_dir, "solution.rds"))
   saveRDS(result, file.path(opt$out_dir, "result.rds"))
 
@@ -51,7 +54,7 @@ write_outputs <- function(opt, data, result) {
 # data: load_data()'s result
 # result: solve_wtw()'s result
 #
-# Returns a data frame: id, status (FALSE when switched off by --themes), goal,
+# Returns a data frame: id, status (FALSE when switched off), goal,
 # current and total (from the Result's theme settings), held (the amount in the
 # selected planning units), coverage (held / total, as wheretowork calculates
 # it), met (coverage >= goal) and attained (coverage / goal, capped at 1).
