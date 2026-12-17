@@ -38,7 +38,8 @@ solve_layers <- function() {
     name = c("T_A", "T_B", "T_C", "I_1"),
     type = c("theme", "theme", "theme", "include"),
     theme = c("Th 1", "Th 1", "Th 2", NA),
-    goal = c(0.2, 0.5, 1, NA)
+    goal = c(0.2, 0.5, 1, NA),
+    status = TRUE
   )
 }
 # parse_args()'s result, with only what the solve uses (defaults changed by

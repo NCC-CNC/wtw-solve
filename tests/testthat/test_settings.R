@@ -7,7 +7,8 @@ settings_layers <- function() {
       "theme", "theme", "theme", "weight", "weight", "include", "exclude"
     ),
     theme = c("Th 1", "Th 1", "Th 2", NA, NA, NA, NA),
-    goal = c(0.2, 0.5, 1, NA, NA, NA, NA)
+    goal = c(0.2, 0.5, 1, NA, NA, NA, NA),
+    status = TRUE
   )
 }
 settings_matrix <- function(x, names) {
@@ -78,6 +79,27 @@ test_that("theme status: themes switched off", {
     describe_overrides(settings_layers(), x, c("Th 1" = 0.4)),
     "Th 1=0.4 (1 layers)"
   )
+})
+
+test_that("theme status: goal 0 is off unless given a goal", {
+  l <- settings_layers()
+  l$goal[1:2] <- 0
+  status <- function(...) {
+    build_settings(settings_opt(...), l, settings_data())$theme$status
+  }
+  expect_equal(status(), c(FALSE, FALSE, TRUE))
+  expect_equal(status(themes = c("T_A", "T_C")), c(FALSE, FALSE, TRUE))
+  expect_equal(status(goals = 0.3), c(TRUE, TRUE, TRUE))
+  expect_equal(status(goal_overrides = c(T_A = 0.3)), c(TRUE, FALSE, TRUE))
+})
+
+test_that("theme status: the project's by default", {
+  l <- settings_layers()
+  l$status[1] <- FALSE
+  x <- build_settings(settings_opt(), l, settings_data())
+  expect_equal(x$theme$status, c(FALSE, TRUE, TRUE))
+  x <- build_settings(settings_opt(themes = "Th 1"), l, settings_data())
+  expect_equal(x$theme$status, c(TRUE, TRUE, FALSE))
 })
 
 test_that("current without includes", {

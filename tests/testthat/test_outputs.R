@@ -1,27 +1,24 @@
-# a data_dir holding only planning_units.tif: 1 row of 5 unit squares,
-# holding planning units 2, 1, NA, 4, 3 (numbered out of cell order)
-outputs_data_dir <- function() {
-  dir <- tempfile("data")
-  dir.create(dir)
-  pu <- terra::rast(
+# the planning unit raster: 1 row of 5 unit squares, holding planning units
+# 2, 1, NA, 4, 3 (numbered out of cell order)
+outputs_raster <- function() {
+  terra::rast(
     nrows = 1, ncols = 5, xmin = 0, xmax = 5, ymin = 0, ymax = 1,
     crs = "local", vals = c(2, 1, NA, 4, 3)
   )
-  terra::writeRaster(pu, file.path(dir, "planning_units.tif"))
-  dir
 }
 # solve the 4 planning unit problem with clustering (selects units 1 and 2)
 # and write its outputs
-run_outputs <- function() {
+run_outputs <- function(planning_units = outputs_raster()) {
   opt <- solve_opt(
     boundary_gap = 0.1, gap_2 = 0, includes = "default",
-    excludes = "default", data_dir = outputs_data_dir(),
+    excludes = "default",
     out_dir = file.path(tempfile("out"), "run")
   )
   data <- solve_data()
   result <- solve_wtw(opt, data, build_settings(opt, solve_layers(), data))
   # national grid cell numbers, as in a real project: not cells of the raster
   data$pu_cells <- 1001:1004
+  data$planning_units <- planning_units
   write_outputs(opt, data, result)
   list(opt = opt, result = result)
 }
@@ -43,6 +40,14 @@ test_that("write_outputs writes the solution and the Result", {
   res <- readRDS(file.path(run$opt$out_dir, "result.rds"))
   expect_s3_class(res, "Result")
   expect_equal(res$area, run$result$area)
+})
+
+test_that("write_outputs: no solution.tif without a raster (shapefile)", {
+  skip_if_not_installed("gurobi")
+  run <- run_outputs(planning_units = NULL)
+  files <- list.files(run$opt$out_dir)
+  expect_false("solution.tif" %in% files)
+  expect_true(all(c("solution.rds", "result.csv") %in% files))
 })
 
 test_that("write_outputs writes the coverage files", {

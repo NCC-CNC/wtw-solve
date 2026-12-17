@@ -1,15 +1,19 @@
 # wtw-solve
-Scripted Where To Work solves using sparse data from wtw-data-prep2
+Scripted Where To Work solves using projects from wtw-data-prep2
 
-The script reads one copy of a project's sparse inputs (wtw-data-prep2 with
-`output_format = "sparse"`) and solves with wheretowork's solver code, so
-many runs with different settings can share the same data, nationally
-included.
+The script reads one copy of a project's data and solves with wheretowork's
+solver code, so many runs with different settings can share the same data. It
+reads both of wtw-data-prep2's output formats, with the same settings and
+outputs (see [Project formats](#project-formats)):
+
+- sparse (`output_format = "sparse"`), for projects of any size, nationally
+  included
+- standard (`output_format = "standard"`), the web app's format
 
 **Status:** in development. The script checks Gurobi, parses its
 settings, checks the input data and layer names, and loads the matrices it
 will use (every theme layer, and the weights, includes and excludes chosen),
-checking each one as it is read, and builds the solve settings (theme goals
+and builds the solve settings (theme goals
 with overrides applied, weight factors, includes, excludes and parameters),
 then solves with wheretowork's `min_set_result()` (or
 `min_shortfall_result()` with `--budget`), and writes the outputs.
@@ -43,14 +47,14 @@ Rscript wtw_solve.R --config=examples/config.yaml --boundary_gap=0.2
 | Option | Short | Setting |
 |---|---|---|
 | `--config` | | YAML settings file for this run, or several, comma-separated (a batch) |
-| `--data_dir` | `-d` | Required: the sparse project's `wtw/` folder |
+| `--data_dir` | `-d` | Required: the project's `wtw/` folder, sparse or standard |
 | `--out_dir` | `-o` | Required: output folder |
-| `--themes` | | Themes to switch on: `default` (all of the project's), or names of theme layers, whole themes or both |
+| `--themes` | | Themes to switch on: `default` (all, or those enabled in a standard project's YAML file), or names of theme layers, whole themes or both |
 | `--goals` | `-g` | `default` (the project's goals) or one proportion for every theme layer |
 | `--goal_overrides` | `-v` | Goals for named themes or layers (`NAME=value,...`); a layer beats its theme |
 | `--weights` | `-w` | Weight layers to switch on, `NAME` or `NAME=factor` (-100 to 100, not 0; default 100) |
-| `--includes` | `-i` | `default` (all of the project's), `none`, or layer names |
-| `--excludes` | `-e` | `default` (all of the project's), `none`, or layer names |
+| `--includes` | `-i` | `default` (all, or those enabled in a standard project's YAML file), `none`, or layer names |
+| `--excludes` | `-e` | `default` (all, or those enabled in a standard project's YAML file), `none`, or layer names |
 | `--override_includes` | | Excludes win where they overlap includes |
 | `--budget` | `-b` | Area budget as a proportion: maximise goal coverage within it |
 | `--boundary_gap` | `-c` | Clustering: extra cost allowed, as a proportion (0 = none) |
@@ -62,26 +66,53 @@ Rscript wtw_solve.R --config=examples/config.yaml --boundary_gap=0.2
 | `--logfile` | `-l` | Log file path: the script's messages and Gurobi's log (replaced if it exists; for a batch, give it on the command line: see Batches) |
 | `--quiet` | `-q` | Print only errors to the console; `--logfile` is still written |
 
+By default, all of a sparse project's themes, includes and excludes are used. A
+standard project can also have some disabled (`status` in its YAML file): by
+default, only the enabled ones are used. Theme layers whose goal is 0 are switched off, unless `--goals` or
+`--goal_overrides` gives them a goal.
+
 Options that would be ignored are refused: `--gap_2`, `--time_limit_2`
 and `--gurobi_2` without clustering. Layer and
-theme names are as in the project's `layers.csv` (`name` and `theme`
+theme names are as in the project (for sparse, `layers.csv`'s `name` and `theme`
 columns), and are checked against it by type before solving: themes and goal
 overrides name theme layers or themes, and weights, includes and excludes
 name layers of that type. Goal overrides for themes switched off by
-`--themes` are refused. `--override_includes` is refused when the project
-has no include or exclude layers. On the command line, quote values with
-names that have spaces:
+`--themes`, or disabled in a standard project, are refused.
+`--override_includes` is refused when the project has no include or exclude
+layers, or none enabled. On the command line, quote values with names that have
+spaces:
 
 ```
 Rscript wtw_solve.R -d DIR -o DIR -v "NCC SDM=0.3,T_NAT_NCC_SDM_Accipiter cooperii=0.5"
 ```
 
 Progress messages start with the date and time, e.g.
-`2026-12-10 14:03:22  data_dir checked: 21 sparse matrix files, 1570 layers | 0.1 s`. The
+`2026-12-10 14:03:22  data_dir checked: sparse project, 1570 layers | 0.1 s`. The
 first lines give the host, process id and every setting. Gurobi's log goes
 to the console unless `--quiet`. With `--logfile`, it is also appended to
 that file when the solve ends (not as it runs), between the script's
 messages.
+
+### Project formats
+
+The format is detected from the files in `--data_dir`:
+
+| | Sparse | Standard |
+|---|---|---|
+| Detected by | `layers.csv` | one `.yaml` file, and no `layers.csv` |
+| Layer names | `layers.csv`'s `name` | the YAML file's `variable: index` (not the display `name`, which can repeat) |
+| Theme names | `layers.csv`'s `theme` | the YAML file's theme `name` |
+| Goals | `layers.csv`'s `goal` | the YAML file's `goal` |
+| Themes, includes and excludes used by default | all (there is no enabled setting) | those enabled in the YAML file (`status`) |
+
+wtw-data-prep2 gives a layer the same name in both formats, so a settings
+file works with either. Theme names can differ in a space at the end: it is
+dropped in the standard format. Coverage files list layers in the project's
+order, which can differ between formats.
+
+A standard project's weights are off unless given to `--weights`. Its
+spatial, attribute and boundary files are looked for in `--data_dir`. With a
+shapefile as its spatial file, `solution.tif` is not written.
 
 ### Choosing themes
 
@@ -93,7 +124,7 @@ plus one critical habitat layer:
 Rscript wtw_solve.R -d DIR -o DIR --themes="NCC SDM,T_NAT_ECCC_CH_END_COSEWIC_1022"
 ```
 
-Names must match `layers.csv` exactly, including any space at the end of a
+Names must match the project's exactly, including any space at the end of a
 theme name (as for `--goal_overrides`). In a settings file, quote a name that
 ends in a space: `- "NSC SAR "`.
 
@@ -109,10 +140,10 @@ replaced):
 
 | File | Contents |
 |---|---|
-| `solution.tif` | The solution on `planning_units.tif`'s grid: 1 selected, 0 not, NA outside the planning units (`INT1U`) |
+| `solution.tif` | The solution on the planning units' grid (`planning_units.tif`, or a standard project's spatial file): 1 selected, 0 not, NA outside the planning units (`INT1U`) |
 | `solution.rds` | The solution vector, one value per planning unit |
 | `result.rds` | wheretowork's Result object (area and perimeter in m² and m) |
-| `theme_coverage.csv` | Per theme layer: `id`, `status` (`FALSE` when switched off by `--themes`), `goal`, `current`, `total`, `held`, `coverage`, `met` (coverage >= goal), `attained` (coverage / goal, capped at 1); `goal`, `met` and `attained` are `NA` when switched off |
+| `theme_coverage.csv` | Per theme layer: `id`, `status` (`FALSE` when switched off), `goal`, `current`, `total`, `held`, `coverage`, `met` (coverage >= goal), `attained` (coverage / goal, capped at 1); `goal`, `met` and `attained` are `NA` when switched off |
 | `weight_coverage.csv` | Per weight layer: `id`, `factor`, `held`, `coverage` |
 | `include_coverage.csv`, `exclude_coverage.csv` | Per layer: `id`, `coverage` |
 | `result.csv` | One row: the settings, then `n_pu`, `n_themes`, `selected`, `area_km2`, `perimeter_km`, `goals_met`, `mean_goal_attained` |
@@ -124,6 +155,13 @@ Coverage files have a header only when no layers of that type are in use.
 
 A YAML file with the long option names as keys, one file per run. See
 [examples/config.yaml](examples/config.yaml) for every setting.
+
+This is not a standard project's own YAML file, which the script finds in
+`data_dir`. Keep settings files out of that folder: it must have only one
+`.yaml` file. Where more than one gives a setting, the command line comes
+first, then the settings file, then the project (its goals and, for a
+standard project, which themes, includes and excludes are enabled). A setting given replaces the whole of the one
+below it: `--weights=W_A` drops every weight in the settings file.
 
 - `goal_overrides`, `weights` and `gurobi_2` can be mappings (`NAME: value`),
   and `themes`, `weights`, `includes` and `excludes` lists of names. Names

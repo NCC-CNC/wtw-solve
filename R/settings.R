@@ -6,9 +6,10 @@
 # layers: read_data_dir()'s layers
 # data: load_data()'s result
 #
-# Theme statuses are --themes': a theme layer switched off has a target of its
-# limit, 0. The other layers loaded are all in use (status TRUE). Theme goals
-# are --goals (layers.csv's goal column for default), then --goal_overrides,
+# Theme statuses are --themes' (see chosen_themes()), and FALSE for a goal of
+# 0, as in the app: a theme layer switched off has a target of its limit, 0.
+# The other layers loaded are all in use (status TRUE). Theme goals
+# are --goals (the project's for default), then --goal_overrides,
 # a layer's beating its theme's (see theme_goals()). current is the share
 # of each theme in the planning units the includes cover, as the app
 # calculates it (wheretowork::calculate_coverage(), excludes ignored);
@@ -25,10 +26,12 @@
 build_settings <- function(opt, layers, data) {
   ids <- rownames(data$theme)
   theme_layers <- layers[match(ids, layers$name), ]
+  goal <- theme_goals(theme_layers, opt$goals, opt$goal_overrides)
   covered <- as.numeric(Matrix::colSums(data$include > 0.5) > 0.5)
   theme <- tibble::tibble(
-    id = ids, name = ids, status = chosen_themes(theme_layers, opt$themes),
-    goal = theme_goals(theme_layers, opt$goals, opt$goal_overrides),
+    id = ids, name = ids,
+    status = chosen_themes(theme_layers, opt$themes) & goal > 0,
+    goal = goal,
     current = unname(wheretowork::calculate_coverage(covered, data$theme)),
     limit = 0, total = unname(Matrix::rowSums(data$theme))
   )

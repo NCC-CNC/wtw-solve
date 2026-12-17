@@ -9,26 +9,28 @@
 #
 # Leave a key out (or comment it out) to use its default. Relative paths are
 # relative to this file's folder. Layer and theme names are as in the
-# project's layers.csv; these are from the South Western Ontario test data.
+# project's layers.csv (sparse) or .yaml file (standard: the variable index, not
+# the display name); these are from the South Western Ontario test data.
 
 # Required --------------------------------------------------------------------
-# The sparse project's wtw/ folder (written by wtw-data-prep2 with
-# output_format = "sparse"); never written to
+# The project's wtw/ folder (written by wtw-data-prep2 with output_format =
+# "sparse" or "standard"); never written to
 data_dir: /data/national/wtw
 # Output folder for this run
 out_dir: /runs/example
 
 # Themes ----------------------------------------------------------------------
-# default: all of the project's; or a list of theme layers, whole themes or
-# both, to switch on only those, e.g.
+# default: all, or those enabled in a standard project's .yaml file; or a list
+# of theme layers, whole themes or both, to switch on only those, e.g.
 # themes:
 #   - NCC SDM
 #   - T_NAT_ECCC_CH_END_COSEWIC_1022
 themes: default
 
 # Goals -----------------------------------------------------------------------
-# default: the project's goals (layers.csv's goal column), or one proportion
-# for every theme layer, e.g. 0.2
+# default: the project's goals (layers.csv's goal column, or a standard
+# project's .yaml file), or one proportion for every theme layer, e.g. 0.2.
+# Layers whose goal is 0 are switched off
 goals: default
 # Goals for whole themes or single layers; a layer named here takes priority
 # over its theme. Names with spaces need no quotes here
@@ -44,7 +46,8 @@ weights:
   W_NAT_CDN_HF_Modified_cum_threat_20240808_1km: -50
 
 # Includes and excludes -------------------------------------------------------
-# default: all of the project's; none; or a list of layer names
+# default: all, or those enabled in a standard project's .yaml file; none; or a
+# list of layer names
 includes: default
 excludes: default
 # Excludes win where they overlap includes (WTW's "Override includes")

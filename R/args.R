@@ -25,9 +25,13 @@ wtw_parser <- function() {
       option(c("-d", "--data_dir"),
         type = "character",
         help = paste(
-          "Required, here or in --config: the sparse project's wtw/ directory",
-          "path (containing layers.csv, boundary.rds, planning_units.tif,",
-          "pu_cells.rds, .rds sparse matrix files)"
+          "Required, here or in --config: the project's wtw/ directory path.",
+          "Sparse project: containing layers.csv, boundary.rds,",
+          "planning_units.tif, pu_cells.rds, .rds sparse matrix files.",
+          "Standard project: containing one .yaml configuration file and the",
+          "spatial, attribute and boundary files it names. In a standard",
+          "project, layer names are the .yaml file's variable index, not its",
+          "display names, wherever layers.csv names are mentioned below"
         )
       ),
       option(c("-o", "--out_dir"),
@@ -37,7 +41,8 @@ wtw_parser <- function() {
       option("--themes",
         type = "character",
         help = paste(
-          "Themes to switch on. \"default\": all of the project's. Or",
+          "Themes to switch on. \"default\": all, or those enabled in",
+          "a standard project's .yaml file. Or",
           "comma-separated names of theme layers, whole themes or both, as in",
           "layers.csv's name or theme column (e.g.",
           "\"NCC SDM,T_NAT_ECCC_CH_END_COSEWIC_1022\"): only those. Quote the",
@@ -52,8 +57,9 @@ wtw_parser <- function() {
           "Theme layer goals, as proportions. \"default\": WTW project",
           "defaults as set by wtw-data-prep2 step 04 (species = Goal in",
           "WTW_NAT_SPECIES_METADATA.xlsx, habitat = 0.2), from layers.csv's",
-          "goal column: the goals of the standard project's config. Or a",
-          "single value: that goal for every theme layer [default: default]"
+          "goal column or a standard project's .yaml file. Or a",
+          "single value: that goal for every theme layer. Layers whose goal",
+          "is 0 are switched off [default: default]"
         )
       ),
       option(c("-v", "--goal_overrides"),
@@ -91,8 +97,8 @@ wtw_parser <- function() {
       option(c("-i", "--includes"),
         type = "character",
         help = paste(
-          "Include layers to switch on (locked in). \"default\": all of the",
-          "project's includes, as in the standard project's config.",
+          "Include layers to switch on (locked in). \"default\": all,",
+          "or those enabled in a standard project's .yaml file.",
           "\"none\": no includes. Or comma-separated layer names, as in",
           "layers.csv: only those [default: default]"
         )
@@ -100,8 +106,8 @@ wtw_parser <- function() {
       option(c("-e", "--excludes"),
         type = "character",
         help = paste(
-          "Exclude layers to switch on (locked out). \"default\": all of the",
-          "project's excludes, as in the standard project's config.",
+          "Exclude layers to switch on (locked out). \"default\": all,",
+          "or those enabled in a standard project's .yaml file.",
           "\"none\": no excludes. Or comma-separated layer names, as in",
           "layers.csv: only those [default: default]"
         )
@@ -240,11 +246,11 @@ script_logfile <- function(args) {
 #
 # Returns a named list of typed values. Unset optional values are NULL
 # (budget, time_limit_1, time_limit_2, cache_dir, logfile), as is gap_2
-# without clustering. themes is "default" (all of the project's) or a
+# without clustering. themes is "default" (those enabled) or a
 # character vector of theme layer and theme names. goals is "default" or a
 # number; goal_overrides is a named numeric vector of layer or theme goals
-# (empty when none). includes and excludes are "default" (all of the
-# project's) or a character vector of layer names (empty for none);
+# (empty when none). includes and excludes are "default" (those
+# enabled) or a character vector of layer names (empty for none);
 # override_includes and quiet are TRUE or FALSE. Paths are absolute.
 parse_args <- function(args, config = NULL) {
   parser <- wtw_parser()
