@@ -198,12 +198,14 @@ check_layer_names <- function(opt, layers) {
 # theme to exclude are layers x planning units dgCMatrix, 0 rows when none are
 # in use, in layers.csv's file and row order (sparse) or the configuration
 # file's (standard); boundary is the planning units' boundary matrix; pu_cells
-# is pu_cells.rds (sparse) or each planning unit's cell in the spatial file
-# (standard); area is each planning unit's area, from planning_units.tif's
-# cell size (sparse) or as the app calculates it (standard); planning_units is
-# a raster of each planning unit's number, its place in the matrices' columns:
-# planning_units.tif (sparse) or made on the spatial file's grid (standard;
-# NULL when that is a shapefile).
+# is pu_cells.rds (sparse) or each planning unit's cell, or row of a
+# shapefile, in the spatial file (standard); area is each planning unit's
+# area, from planning_units.tif's cell size (sparse) or as the app calculates
+# it (standard); planning_units is a raster of each planning unit's number, its
+# place in the matrices' columns:
+# planning_units.tif (sparse) or made on the spatial file's grid (standard), or
+# the planning units' polygons when that is a shapefile (see
+# planning_unit_polygons()).
 load_data <- function(opt, inputs) {
   layers <- inputs$layers
   # the layers in use
@@ -243,6 +245,12 @@ load_standard_data <- function(data_dir, layers) {
   )
   attributes <- dataset$get_attribute_data()
   cells <- dataset$get_planning_unit_indices()
+  spatial <- dataset$get_spatial_data()
+  planning_units <- if (inherits(spatial, "sf")) {
+    planning_unit_polygons(spatial, cells)
+  } else {
+    planning_unit_raster(spatial, cells)
+  }
   list(
     theme = attribute_matrix(attributes, layers_of_type(layers, "theme")),
     weight = attribute_matrix(attributes, layers_of_type(layers, "weight")),
@@ -251,25 +259,35 @@ load_standard_data <- function(data_dir, layers) {
     boundary = dataset$get_boundary_data(),
     pu_cells = cells,
     area = dataset$get_planning_unit_areas(),
-    planning_units = planning_unit_raster(dataset$get_spatial_data(), cells)
+    planning_units = planning_units
   )
 }
 
 # A standard project's planning units as a raster, like a sparse project's
 # planning_units.tif.
 #
-# spatial: the spatial data, a SpatRaster, or sf for a shapefile
+# spatial: the spatial data, a SpatRaster
 # cells: each planning unit's cell in it
 #
 # Returns a one-layer SpatRaster on the same grid, each planning unit's cell
-# holding its number (its place in cells) and the others NA. NULL for a
-# shapefile.
+# holding its number (its place in cells) and the others NA.
 planning_unit_raster <- function(spatial, cells) {
-  if (!inherits(spatial, "SpatRaster")) {
-    return(NULL)
-  }
   out <- terra::rast(spatial, nlyrs = 1, names = "pu")
   out[cells] <- seq_along(cells)
+  out
+}
+
+# A standard project's planning units as polygons, when its spatial file is a
+# shapefile.
+#
+# spatial: the spatial data, sf
+# index: each planning unit's row in it (the attribute file's _index)
+#
+# Returns an sf object with one row per planning unit, in the order of index,
+# and one column, _index, besides the geometry.
+planning_unit_polygons <- function(spatial, index) {
+  out <- spatial[index, character(0)]
+  out[["_index"]] <- index
   out
 }
 

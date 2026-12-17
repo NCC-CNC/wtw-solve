@@ -42,12 +42,21 @@ test_that("write_outputs writes the solution and the Result", {
   expect_equal(res$area, run$result$area)
 })
 
-test_that("write_outputs: no solution.tif without a raster (shapefile)", {
+test_that("write_outputs: solution.shp for polygon planning units", {
   skip_if_not_installed("gurobi")
-  run <- run_outputs(planning_units = NULL)
-  files <- list.files(run$opt$out_dir)
-  expect_false("solution.tif" %in% files)
-  expect_true(all(c("solution.rds", "result.csv") %in% files))
+  pu <- sf::st_as_sf(terra::as.polygons(outputs_raster()))["geometry"]
+  pu[["_index"]] <- c(3, 1, 4, 2)
+  run <- run_outputs(planning_units = pu)
+  # a second run in the folder replaces the file
+  write_outputs(run$opt, c(
+    solve_data(), list(planning_units = pu)
+  ), run$result)
+  expect_false("solution.tif" %in% list.files(run$opt$out_dir))
+  x <- sf::read_sf(file.path(run$opt$out_dir, "solution.shp"))
+  expect_equal(names(x), c("_index", "solution", "geometry"))
+  expect_equal(x[["_index"]], c(3, 1, 4, 2))
+  expect_equal(x$solution, c(1, 1, 0, 0))
+  expect_equal(sf::st_bbox(x)[["xmax"]], 5)
 })
 
 test_that("write_outputs writes the coverage files", {

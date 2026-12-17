@@ -6,6 +6,7 @@ Imports:
     gurobi,
     Matrix,
     optparse,
+    sf,
     slam,
     terra,
     tibble,

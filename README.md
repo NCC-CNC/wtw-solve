@@ -111,8 +111,10 @@ dropped in the standard format. Coverage files list layers in the project's
 order, which can differ between formats.
 
 A standard project's weights are off unless given to `--weights`. Its
-spatial, attribute and boundary files are looked for in `--data_dir`. With a
-shapefile as its spatial file, `solution.tif` is not written.
+spatial, attribute and boundary files are looked for in `--data_dir`. Its
+spatial file can be a raster or a shapefile (polygon planning units); with a
+shapefile, the solution is written as `solution.shp` instead of
+`solution.tif`.
 
 ### Choosing themes
 
@@ -141,6 +143,7 @@ replaced):
 | File | Contents |
 |---|---|
 | `solution.tif` | The solution on the planning units' grid (`planning_units.tif`, or a standard project's spatial file): 1 selected, 0 not, NA outside the planning units (`INT1U`) |
+| `solution.shp` | Instead of `solution.tif` when a standard project's spatial file is a shapefile: the planning units' polygons, with `_index` (as in the attribute file) and `solution` (1 selected, 0 not) |
 | `solution.rds` | The solution vector, one value per planning unit |
 | `result.rds` | wheretowork's Result object (area and perimeter in m² and m) |
 | `theme_coverage.csv` | Per theme layer: `id`, `status` (`FALSE` when switched off), `goal`, `current`, `total`, `held`, `coverage`, `met` (coverage >= goal), `attained` (coverage / goal, capped at 1); `goal`, `met` and `attained` are `NA` when switched off |
