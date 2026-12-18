@@ -50,8 +50,8 @@ solve_opt <- function(...) {
       themes = "default", goals = "default",
       goal_overrides = numeric(0), boundary_gap = 0,
       weights = character(0), factors = numeric(0),
-      override_includes = FALSE, threads = 1L, gurobi_2 = list(),
-      gap_1 = 0, quiet = TRUE
+      override_includes = FALSE, solver = "gurobi", threads = 1L,
+      gurobi_2 = list(), gap_1 = 0, out_dir = tempfile("out"), quiet = TRUE
     ),
     list(...)
   )

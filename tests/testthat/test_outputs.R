@@ -95,10 +95,10 @@ test_that("write_outputs writes result.csv", {
     names(x),
     c(
       "themes", "goals", "goal_overrides", "boundary_gap", "weights",
-      "includes", "excludes", "override_includes", "budget", "threads",
-      "gurobi_2", "gap_1", "gap_2", "time_limit_1", "time_limit_2", "n_pu",
-      "n_themes", "selected", "area_km2", "perimeter_km", "goals_met",
-      "mean_goal_attained"
+      "includes", "excludes", "override_includes", "budget", "solver",
+      "threads", "gurobi_2", "gap_1", "gap_2", "time_limit_1",
+      "time_limit_2", "n_pu", "n_themes", "selected", "area_km2",
+      "perimeter_km", "goals_met", "mean_goal_attained"
     )
   )
   expect_equal(nrow(x), 1)
@@ -107,6 +107,7 @@ test_that("write_outputs writes result.csv", {
   expect_equal(x$boundary_gap, 0.1)
   expect_equal(x$includes, "default")
   expect_true(is.na(x$budget))
+  expect_equal(x$solver, "gurobi")
   expect_equal(x$n_pu, 4)
   expect_equal(x$n_themes, 3)
   expect_equal(x$selected, 2)

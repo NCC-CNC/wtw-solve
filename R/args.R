@@ -130,14 +130,25 @@ wtw_parser <- function() {
           "[default: none = min set]"
         )
       ),
+      option("--solver",
+        type = "character",
+        help = paste(
+          "The solver: gurobi or cbc. gurobi needs the gurobi R package",
+          "(from the Gurobi installation); cbc takes no --threads or",
+          "--gurobi_2 [default: gurobi]"
+        )
+      ),
       option(c("-t", "--threads"),
         type = "double",
-        help = "Gurobi threads; more than 8 will not be used [default: 1]"
+        help = paste(
+          "--solver=gurobi only: Gurobi threads; more than 8 will not be",
+          "used [default: 1]"
+        )
       ),
       option("--gurobi_2",
         type = "character",
         help = paste(
-          "--boundary_gap above 0 only: extra Gurobi",
+          "--solver=gurobi and --boundary_gap above 0 only: extra Gurobi",
           "parameters for the clustering (second) solve, as comma-separated",
           "Name=value, e.g.",
           "--gurobi_2=Method=2,NoRelHeurTime=3600. Changes which solution a",
@@ -178,8 +189,9 @@ wtw_parser <- function() {
       option(c("-l", "--logfile"),
         type = "character",
         help = paste(
-          "Path of a log file for this run: the script's messages and",
-          "Gurobi's log, written whether or not --quiet is given. Replaced",
+          "Path of a log file for this run: the script's messages (Gurobi's",
+          "log goes to gurobi.log in --out_dir), written whether or not",
+          "--quiet is given. Replaced",
           "if it exists; its folder is created if missing. Given here with",
           "a batch: replaced when the script starts, and every run appends",
           "to it. Set in config files instead: each run replaces its own",
@@ -190,7 +202,7 @@ wtw_parser <- function() {
         action = "store_true",
         help = paste(
           "Print nothing but errors to the console (no script messages or",
-          "Gurobi log). --logfile is still written"
+          "solver log). --logfile and gurobi.log are still written"
         )
       )
     )
@@ -242,11 +254,13 @@ script_logfile <- function(args) {
 # wheretowork's golem-config.yml.
 #
 # Arguments that would be ignored are refused: without clustering
-# (boundary_gap 0), gurobi_2, gap_2 and time_limit_2.
+# (boundary_gap 0), gurobi_2, gap_2 and time_limit_2; with solver cbc,
+# threads and gurobi_2.
 #
 # Returns a named list of typed values. Unset optional values are NULL
 # (budget, time_limit_1, time_limit_2, cache_dir, logfile), as is gap_2
-# without clustering. themes is "default" (those enabled) or a
+# without clustering and threads with solver cbc. solver is "gurobi" or
+# "cbc". themes is "default" (those enabled) or a
 # character vector of theme layer and theme names. goals is "default" or a
 # number; goal_overrides is a named numeric vector of layer or theme goals
 # (empty when none). includes and excludes are "default" (those
@@ -266,7 +280,7 @@ parse_args <- function(args, config = NULL) {
   cli$config <- NULL
   defaults <- list(
     themes = "default", goals = "default", includes = "default",
-    excludes = "default", boundary_gap = 0, threads = 1,
+    excludes = "default", boundary_gap = 0, solver = "gurobi",
     override_includes = FALSE, quiet = FALSE
   )
   opt <- utils::modifyList(utils::modifyList(defaults, from_file), cli)
@@ -324,6 +338,9 @@ parse_args <- function(args, config = NULL) {
   }
 
   boundary_gap <- at_least_0("boundary_gap", opt$boundary_gap)
+  if (!opt$solver %in% c("gurobi", "cbc")) {
+    stop("--solver must be gurobi or cbc")
+  }
   threads <- whole("threads")
 
   # Method=2,NoRelHeurTime=3600 -> list(Method = 2, NoRelHeurTime = 3600)
@@ -429,6 +446,11 @@ parse_args <- function(args, config = NULL) {
     )
     gap_2 <- NULL
   }
+  if (opt$solver == "cbc") {
+    refuse(given(c("threads", "gurobi_2")), "need --solver=gurobi")
+  } else {
+    threads <- threads %||% 1L
+  }
 
   # paths
   if (is.null(opt$data_dir)) stop("--data_dir is required")
@@ -452,7 +474,8 @@ parse_args <- function(args, config = NULL) {
     weights = weights, factors = factors,
     includes = includes, excludes = excludes,
     override_includes = opt$override_includes,
-    threads = threads, budget = budget, gurobi_2 = gurobi_2,
+    solver = opt$solver, threads = threads, budget = budget,
+    gurobi_2 = gurobi_2,
     gap_1 = gap_1, gap_2 = gap_2,
     time_limit_1 = time_limit_1, time_limit_2 = time_limit_2,
     cache_dir = cache_dir,

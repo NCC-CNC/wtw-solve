@@ -10,8 +10,8 @@ outputs (see [Project formats](#project-formats)):
   included
 - standard (`output_format = "standard"`), the web app's format
 
-**Status:** in development. The script checks Gurobi, parses its
-settings, checks the input data and layer names, and loads the matrices it
+**Status:** in development. The script parses its settings, checks Gurobi
+(unless `--solver=cbc`), checks the input data and layer names, and loads the matrices it
 will use (every theme layer, and the weights, includes and excludes chosen),
 and builds the solve settings (theme goals
 with overrides applied, weight factors, includes, excludes and parameters),
@@ -22,8 +22,11 @@ then solves with wheretowork's `min_set_result()` (or
 
 - R with renv: run from the repo root so renv activates, and restore the
   packages with `renv::restore()`.
-- Gurobi, with its R package (it ships with Gurobi, not CRAN:
-  `<GUROBI_HOME>/R`).
+- Gurobi, the default solver, with its R package (it ships with Gurobi, not
+  CRAN: `<GUROBI_HOME>/R`).
+- Optional: CBC instead of Gurobi, only when `--solver=cbc` is given (the
+  `rcbc` package, in `renv.lock`, and the CBC libraries). Gurobi isn't
+  needed then. See [Solver](#solver).
 
 ## Usage
 
@@ -58,12 +61,13 @@ Rscript wtw_solve.R --config=examples/config.yaml --boundary_gap=0.2
 | `--override_includes` | | Excludes win where they overlap includes |
 | `--budget` | `-b` | Area budget as a proportion: maximise goal coverage within it |
 | `--boundary_gap` | `-c` | Clustering: extra cost allowed, as a proportion (0 = none) |
+| `--solver` | | `gurobi` (default) or `cbc` (optional: see [Solver](#solver)) |
 | `--threads` | `-t` | Gurobi threads |
 | `--gap_1`, `--gap_2` | | Optimality gaps for the first and clustering solves |
 | `--time_limit_1`, `--time_limit_2` | | Time limits in seconds for the same |
 | `--gurobi_2` | | Extra Gurobi parameters for the clustering solve |
 | `--cache_dir` | | Cache the first solve between runs |
-| `--logfile` | `-l` | Log file path: the script's messages and Gurobi's log (replaced if it exists; for a batch, give it on the command line: see Batches) |
+| `--logfile` | `-l` | Log file path: the script's messages (replaced if it exists; for a batch, give it on the command line: see Batches) |
 | `--quiet` | `-q` | Print only errors to the console; `--logfile` is still written |
 
 By default, all of a sparse project's themes, includes and excludes are used. A
@@ -72,7 +76,8 @@ default, only the enabled ones are used. Theme layers whose goal is 0 are switch
 `--goal_overrides` gives them a goal.
 
 Options that would be ignored are refused: `--gap_2`, `--time_limit_2`
-and `--gurobi_2` without clustering. Layer and
+and `--gurobi_2` without clustering, and `--threads` and `--gurobi_2` with
+`--solver=cbc`. Layer and
 theme names are as in the project (for sparse, `layers.csv`'s `name` and `theme`
 columns), and are checked against it by type before solving: themes and goal
 overrides name theme layers or themes, and weights, includes and excludes
@@ -88,10 +93,25 @@ Rscript wtw_solve.R -d DIR -o DIR -v "NCC SDM=0.3,T_NAT_NCC_SDM_Accipiter cooper
 
 Progress messages start with the date and time, e.g.
 `2026-12-10 14:03:22  data_dir checked: sparse project, 1570 layers | 0.1 s`. The
-first lines give the host, process id and every setting. Gurobi's log goes
-to the console unless `--quiet`. With `--logfile`, it is also appended to
-that file when the solve ends (not as it runs), between the script's
-messages.
+first lines give the host, process id and every setting. The solver's log
+goes to the console unless `--quiet`. Gurobi's is also written to
+`gurobi.log` in `--out_dir` when the solve ends (not as it runs), even if
+the solve fails; CBC's goes to the console only. `--logfile` holds the
+script's messages only.
+
+### Solver
+
+Gurobi is the default: every run uses it unless `--solver=cbc` is given
+(or `solver: cbc` in a settings file). CBC is an option for running
+without Gurobi or its licence:
+
+```
+Rscript wtw_solve.R -d DIR -o DIR --solver=cbc
+```
+
+With CBC, `--threads` and `--gurobi_2` are refused, and there is no
+`gurobi.log`. A Gurobi run checks that the gurobi R package loads before
+reading the data; a CBC run doesn't.
 
 ### Project formats
 
@@ -149,6 +169,7 @@ replaced):
 | `theme_coverage.csv` | Per theme layer: `id`, `status` (`FALSE` when switched off), `goal`, `current`, `total`, `held`, `coverage`, `met` (coverage >= goal), `attained` (coverage / goal, capped at 1); `goal`, `met` and `attained` are `NA` when switched off |
 | `weight_coverage.csv` | Per weight layer: `id`, `factor`, `held`, `coverage` |
 | `include_coverage.csv`, `exclude_coverage.csv` | Per layer: `id`, `coverage` |
+| `gurobi.log` | Gurobi's log (`--solver=gurobi`; written when Gurobi runs, which it doesn't when the first solve comes from `--cache_dir` and there is no clustering) |
 | `result.csv` | One row: the settings, then `n_pu`, `n_themes`, `selected`, `area_km2`, `perimeter_km`, `goals_met`, `mean_goal_attained` |
 
 Coverage files have a header only when no layers of that type are in use.
@@ -209,7 +230,8 @@ It's the same as calling the script once per file, in order:
 ## Docker
 
 The image `naturecons/wtw-solve` has R 4.4.1, the `renv.lock` packages and
-Gurobi 12.0.0. Build it from the repo root, for example in bash:
+Gurobi 12.0.0. Gurobi is included by default; building without it is an
+option (see below). Build it from the repo root, for example in bash:
 
 ```
 GITHUB_PAT=$(gh auth token) \
@@ -231,6 +253,14 @@ The token is optional. Without it, the build still runs, unauthenticated:
 
 ```
 docker build -t naturecons/wtw-solve .
+```
+
+Optionally, to build without Gurobi (no download, and no gurobi R package),
+pass `--build-arg GUROBI=false`. Without it, Gurobi is always included. Runs
+in that image need `--solver=cbc`, and no licence:
+
+```
+docker build --build-arg GUROBI=false -t naturecons/wtw-solve:cbc .
 ```
 
 renv's package cache is kept between builds as a Docker build cache, so a
@@ -263,8 +293,8 @@ Rscript tests/testthat.R
 
 GitHub Actions ([R-CMD-tests.yaml](.github/workflows/R-CMD-tests.yaml)) runs
 the tests and lintr on ubuntu for pushes and pull requests to main. Gurobi
-isn't installed there, so the solve and output tests are skipped: run those
-locally. The lint step only reports, and never fails the build.
+isn't installed there, so the Gurobi solve and output tests are skipped: run
+those locally. The CBC solve tests run there. The lint step only reports, and never fails the build.
 
 [docker-build.yaml](.github/workflows/docker-build.yaml) builds the Docker
 image (without pushing it) and runs it with `--help`, which checks the gurobi

@@ -1,6 +1,7 @@
-# One run of the script: read and check the input data, load it, build the
-# settings, solve and write the outputs, logging each step. The log is
-# started by the caller (start_log()).
+# One run of the script: check the gurobi R package loads (--solver=gurobi
+# only), read and check the input data, load it, build the settings, solve
+# and write the outputs, logging each step. The log is started by the caller
+# (start_log()).
 #
 # opt: parse_args()'s result
 #
@@ -10,6 +11,7 @@ run_wtw <- function(opt) {
     opt, "start: host ", Sys.info()[["nodename"]], " | pid ", Sys.getpid()
   )
   log_settings(opt)
+  if (opt$solver == "gurobi") check_gurobi()
 
   # Read and check input data
   t0 <- Sys.time()

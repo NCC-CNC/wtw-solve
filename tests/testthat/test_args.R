@@ -27,6 +27,7 @@ test_that("defaults", {
   expect_equal(x$factors, numeric(0))
   expect_identical(x$includes, "default")
   expect_identical(x$excludes, "default")
+  expect_identical(x$solver, "gurobi")
   expect_identical(x$threads, 1L)
   expect_equal(x$gurobi_2, list())
   expect_equal(x$gap_1, cfg$solver_gap_1)
@@ -351,4 +352,21 @@ test_that("script logfile", {
     script_logfile(c("--config=a.yaml", "-l", file.path(root, "b.log"))),
     file.path(root, "b.log")
   )
+})
+
+test_that("solver", {
+  expect_identical(args("--solver=gurobi")$solver, "gurobi")
+  x <- args("--solver=cbc")
+  expect_identical(x$solver, "cbc")
+  expect_null(x$threads)
+  expect_equal(x$gurobi_2, list())
+  expect_error(args("--solver=CBC"), "--solver must be gurobi or cbc")
+  # cbc takes no Gurobi arguments
+  for (a in c("--threads=1", "--gurobi_2=Method=2")) {
+    expect_error(args("--solver=cbc", "--boundary_gap=0.1", a),
+                 "need --solver=gurobi", label = a)
+  }
+  path <- config(c("solver: cbc", "threads: 2"))
+  expect_error(args(config = path), "--threads need --solver=gurobi")
+  expect_identical(args("--solver=gurobi", config = path)$threads, 2L)
 })
