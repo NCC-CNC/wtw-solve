@@ -8,19 +8,6 @@
 #   Rscript wtw_solve.R --help      lists the arguments (see R/args.R)
 # -----------------------------------------------------------------------------
 
-# Test for Gurobi -------------------------------------------------------------
-# required: the gurobi R package ships with Gurobi, not CRAN
-invisible(tryCatch(
-  loadNamespace("gurobi"),
-  error = function(e) {
-    stop(
-      "the gurobi R package could not be loaded; install it from the ",
-      "Gurobi installation (<GUROBI_HOME>/R): ", conditionMessage(e),
-      call. = FALSE
-    )
-  }
-))
-
 # Source functions ------------------------------------------------------------
 script_file <- sub(
   "^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)

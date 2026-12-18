@@ -39,32 +39,34 @@ test_that("cache_dir: the first solve is cached there", {
   expect_gt(length(cachem::cache_disk(cache_dir)$keys()), 0)
 })
 
-test_that("logfile: Gurobi's log is appended after the solve", {
-  dir <- tempfile("log dir")
-  dir.create(dir)
-  logfile <- file.path(dir, "run log.txt")
-  cat("before\n", file = logfile)
-  wd <- getwd()
-  tmp <- list.files(tempdir(), "^gurobi_")
-  run_solve(solve_opt(logfile = logfile))
-  x <- readLines(logfile)
-  expect_equal(x[1], "before")
-  expect_true(any(grepl("Gurobi .* logging started", x)))
-  expect_true(any(grepl("Optimal solution found", x)))
-  # back in the working directory, and the temporary folder is gone
-  expect_equal(getwd(), wd)
-  expect_equal(list.files(tempdir(), "^gurobi_"), tmp)
-})
-
-test_that("logfile: the working directory is restored when the solve fails", {
+test_that("gurobi.log: Gurobi's log is written to out_dir", {
+  out_dir <- file.path(tempfile("out dir"), "run")
   logfile <- tempfile("log", fileext = ".txt")
   cat("before\n", file = logfile)
   wd <- getwd()
-  opt <- solve_opt(logfile = logfile)
+  tmp <- list.files(tempdir(), "^gurobi_")
+  run_solve(solve_opt(out_dir = out_dir, logfile = logfile))
+  x <- readLines(file.path(out_dir, "gurobi.log"))
+  expect_true(any(grepl("Gurobi .* logging started", x)))
+  expect_true(any(grepl("Optimal solution found", x)))
+  # not in --logfile
+  expect_equal(readLines(logfile), "before")
+  # back in the working directory, and the temporary folder is gone
+  expect_equal(getwd(), wd)
+  expect_equal(list.files(tempdir(), "^gurobi_"), tmp)
+  # replaced by the next run
+  cat("old\n", file = file.path(out_dir, "gurobi.log"))
+  run_solve(solve_opt(out_dir = out_dir))
+  x <- readLines(file.path(out_dir, "gurobi.log"))
+  expect_false("old" %in% x)
+})
+
+test_that("gurobi.log: the working directory is restored on failure", {
+  wd <- getwd()
+  opt <- solve_opt()
   data <- solve_data()
   settings <- build_settings(opt, solve_layers(), data)
   data$area <- data$area[-1]
   expect_error(solve_wtw(opt, data, settings))
   expect_equal(getwd(), wd)
-  expect_equal(readLines(logfile)[1], "before")
 })

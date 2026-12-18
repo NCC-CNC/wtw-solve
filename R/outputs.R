@@ -15,6 +15,8 @@
 #   no layers of that type are in use)
 # - result.csv: see summarise_result()
 #
+# (gurobi.log, Gurobi's log, is written there by solve_wtw().)
+#
 # opt: parse_args()'s result
 # data: load_data()'s result
 # result: solve_wtw()'s result
@@ -112,7 +114,7 @@ lock_coverage <- function(settings, coverage) {
 #
 # Returns a one-row data frame. Settings: themes, goals, goal_overrides,
 # boundary_gap, weights, includes, excludes, override_includes, budget,
-# threads, gurobi_2, gap_1, gap_2, time_limit_1, time_limit_2 (as
+# solver, threads, gurobi_2, gap_1, gap_2, time_limit_1, time_limit_2 (as
 # format_value() gives them; NA when unset). Then n_pu, n_themes (switched
 # on), selected (planning units), area_km2, perimeter_km, goals_met and
 # mean_goal_attained (the mean of themes$attained), the last two of the themes
@@ -125,8 +127,8 @@ summarise_result <- function(opt, result, themes) {
     boundary_gap = opt$boundary_gap, weights = weights,
     includes = opt$includes, excludes = opt$excludes,
     override_includes = opt$override_includes, budget = opt$budget,
-    threads = opt$threads, gurobi_2 = opt$gurobi_2, gap_1 = opt$gap_1,
-    gap_2 = opt$gap_2, time_limit_1 = opt$time_limit_1,
+    solver = opt$solver, threads = opt$threads, gurobi_2 = opt$gurobi_2,
+    gap_1 = opt$gap_1, gap_2 = opt$gap_2, time_limit_1 = opt$time_limit_1,
     time_limit_2 = opt$time_limit_2
   )
   settings <- lapply(settings, setting_value)

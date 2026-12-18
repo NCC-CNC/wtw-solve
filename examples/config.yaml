@@ -64,6 +64,8 @@ override_includes: false
 boundary_gap: 0.1
 
 # Solver ----------------------------------------------------------------------
+# gurobi or cbc (cbc: leave out threads and gurobi_2)
+solver: gurobi
 threads: 1
 # Optimality gaps; leave out for WTW's defaults (golem-config.yml)
 # gap_1: 0.001
@@ -81,7 +83,8 @@ gurobi_2:
 # cache_dir: /runs/cache
 
 # Logging ---------------------------------------------------------------------
-# A log file of the script's messages and Gurobi's log (replaced if it exists;
+# A log file of the script's messages (replaced if it exists; Gurobi's log is
+# gurobi.log in out_dir;
 # for a batch, give --logfile on the command line instead)
 logfile: /runs/example/run.log
 # true: print only errors to the console (logfile is still written)
