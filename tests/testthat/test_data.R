@@ -348,6 +348,37 @@ test_that("standard project: loads the same data as sparse", {
   )
 })
 
+test_that("standard project: polygon planning units (shapefile)", {
+  dir <- write_standard_load_dir()
+  config <- yaml::read_yaml(file.path(dir, "project.yaml"))
+  config$spatial_path <- "spatial.shp"
+  yaml::write_yaml(config, file.path(dir, "project.yaml"))
+  # rectangles 1 to 4 m wide, and an attribute file in another order
+  squares <- lapply(1:4, function(i) {
+    sf::st_polygon(list(rbind(
+      c(0, i), c(i, i), c(i, i + 1), c(0, i + 1), c(0, i)
+    )))
+  })
+  sf::write_sf(
+    sf::st_sf(id = 1:4, geometry = sf::st_sfc(squares, crs = "EPSG:3347")),
+    file.path(dir, "spatial.shp")
+  )
+  path <- file.path(dir, "attribute.csv.gz")
+  attributes <- utils::read.csv(path, check.names = FALSE)
+  attributes[["_index"]] <- c(3, 1, 4, 2)
+  utils::write.csv(attributes, gzfile(path), row.names = FALSE)
+
+  x <- load(dir)
+  expect_equal(x$pu_cells, c(3, 1, 4, 2))
+  expect_equal(x$area, c(3, 1, 4, 2))
+  expect_s3_class(x$planning_units, "sf")
+  expect_equal(
+    setdiff(names(x$planning_units), "geometry"), "_index"
+  )
+  expect_equal(x$planning_units[["_index"]], c(3, 1, 4, 2))
+  expect_equal(as.numeric(sf::st_area(x$planning_units)), c(3, 1, 4, 2))
+})
+
 test_that("standard project: keeps only the layers in use", {
   # (the exclude is switched off in the project)
   x <- load(write_standard_load_dir(), includes = character(0))

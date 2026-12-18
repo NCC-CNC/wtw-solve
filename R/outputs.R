@@ -4,8 +4,10 @@
 # - solution.tif: the planning unit raster's grid, 1 for selected planning
 #   units, 0 for the others, NA outside the planning units (one layer,
 #   solution, INT1U). Each planning unit cell takes the solution value of the
-#   planning unit its value names. Not written for a standard project with a
-#   shapefile.
+#   planning unit its value names.
+# - solution.shp (and its .dbf, .prj and .shx), instead of solution.tif, for a
+#   standard project with a shapefile: the planning units' polygons, with the
+#   columns _index (as in the attribute file) and solution (1 selected, 0 not)
 # - solution.rds: result$values
 # - result.rds: the wheretowork Result (area and perimeter in m2 and m)
 # - theme_coverage.csv, weight_coverage.csv, include_coverage.csv,
@@ -22,7 +24,10 @@ write_outputs <- function(opt, data, result) {
   dir.create(opt$out_dir, recursive = TRUE, showWarnings = FALSE)
 
   pu <- data$planning_units
-  if (!is.null(pu)) {
+  if (inherits(pu, "sf")) {
+    pu$solution <- as.integer(result$values)
+    sf::write_sf(pu, file.path(opt$out_dir, "solution.shp"))
+  } else {
     sol <- terra::rast(pu, nlyrs = 1, names = "solution")
     cells <- terra::cells(pu)
     sol[cells] <- result$values[terra::values(pu, mat = FALSE)[cells]]
