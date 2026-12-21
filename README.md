@@ -10,14 +10,6 @@ outputs (see [Project formats](#project-formats)):
   included
 - standard (`output_format = "standard"`), the web app's format
 
-**Status:** in development. The script parses its settings, checks Gurobi
-(unless `--solver=cbc`), checks the input data and layer names, and loads the matrices it
-will use (every theme layer, and the weights, includes and excludes chosen),
-and builds the solve settings (theme goals
-with overrides applied, weight factors, includes, excludes and parameters),
-then solves with wheretowork's `min_set_result()` (or
-`min_shortfall_result()` with `--budget`), and writes the outputs.
-
 ## Requirements
 
 - R with renv: run from the repo root so renv activates, and restore the
@@ -230,7 +222,14 @@ It's the same as calling the script once per file, in order:
 ## Docker
 
 The image `naturecons/wtw-solve` has R 4.4.1, the `renv.lock` packages and
-Gurobi 12.0.0. Gurobi is included by default; building without it is an
+Gurobi 12.0.0. Each release is on Docker Hub, tagged with its version and
+`latest`:
+
+```
+docker pull naturecons/wtw-solve:1.0.0
+```
+
+Gurobi is included by default; building without it is an
 option (see below). Build it from the repo root, for example in bash:
 
 ```
@@ -285,6 +284,60 @@ Paths in arguments and settings files are paths inside the container. A
 settings file must be in a mounted folder (for example
 `--config=/out/run1.yaml`).
 
+## Examples
+
+The same run four ways: every theme layer's goal at 30%, with clustering
+(10% extra cost allowed).
+
+With Rscript:
+
+```
+Rscript wtw_solve.R \
+  --data_dir=/data/national/wtw \
+  --out_dir=/runs/example \
+  --goals=0.3 \
+  --boundary_gap=0.1
+```
+
+With Docker (paths are inside the container: see [Docker](#docker)):
+
+```
+docker run --rm \
+  -v /data/national/wtw:/data:ro \
+  -v /runs:/out \
+  -v /path/to/gurobi.lic:/licence/gurobi.lic:ro \
+  -e GRB_LICENSE_FILE=/licence/gurobi.lic \
+  naturecons/wtw-solve:1.0.0 \
+  --data_dir=/data \
+  --out_dir=/out/example \
+  --goals=0.3 \
+  --boundary_gap=0.1
+```
+
+With a settings file, `example.yaml`:
+
+```yaml
+data_dir: /data/national/wtw
+out_dir: /runs/example
+goals: 0.3
+boundary_gap: 0.1
+```
+
+```
+Rscript wtw_solve.R --config=example.yaml
+```
+
+With the settings file and command-line overrides, here a 20% goal in a new
+output folder (the command line wins; `boundary_gap` still comes from the
+file):
+
+```
+Rscript wtw_solve.R \
+  --config=example.yaml \
+  --out_dir=/runs/example_goal20 \
+  --goals=0.2
+```
+
 ## Claude Code skills
 
 [.claude/skills/](.claude/skills/) has Claude Code skills that write runs'
@@ -324,7 +377,16 @@ isn't installed there, so the Gurobi solve and output tests are skipped: run
 those locally. The CBC solve tests run there. The lint step only reports, and never fails the build.
 
 [docker-build.yaml](.github/workflows/docker-build.yaml) builds the Docker
-image (without pushing it) and runs it with `--help`, which checks the gurobi
-R package loads. It runs when `Dockerfile`, `renv.lock` or `.dockerignore`
-change on main or in a pull request, and weekly (Sunday 06:00 UTC) without
-the layer cache.
+image and runs it with `--help`, which checks the gurobi R package loads. It
+runs when `Dockerfile`, `renv.lock` or `.dockerignore` change on main or in
+a pull request, and weekly (Sunday 06:00 UTC) without the layer cache;
+those builds aren't pushed.
+
+## Releases
+
+A release is a `vX.Y.Z` tag. Before tagging, set `Version` in `DESCRIPTION`
+and add the release to [NEWS.md](NEWS.md). Pushing the tag runs
+docker-build.yaml, which builds the image, runs it with `--help`, and then
+pushes it to Docker Hub as `naturecons/wtw-solve:X.Y.Z` and `:latest` (a
+pre-release tag, such as `v1.1.0-rc.1`, gets `:1.1.0-rc.1` only). It needs
+the `DOCKERHUB_USERNAME` and `DOCKERHUB_TOKEN` secrets.

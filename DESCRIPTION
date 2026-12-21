@@ -1,4 +1,5 @@
 Type: project
+Version: 1.0.0
 Description: Solve WTW prioritizations from wtw-data-prep2 projects.
 Imports:
     cachem,
