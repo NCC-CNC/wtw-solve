@@ -285,6 +285,33 @@ Paths in arguments and settings files are paths inside the container. A
 settings file must be in a mounted folder (for example
 `--config=/out/run1.yaml`).
 
+## Claude Code skills
+
+[.claude/skills/](.claude/skills/) has Claude Code skills that write runs'
+settings and commands, asking about the settings not given:
+
+| Skill | Writes |
+|---|---|
+| `/wtw-config` | A settings YAML file (or one per run, for a batch) |
+| `/wtw-rscript` | An `Rscript wtw_solve.R` command |
+| `/wtw-docker` | A `docker run` command, with the mounts and container paths |
+
+Claude also uses them without the slash command when asked for one of
+these. They read the options from this README, `examples/config.yaml` and
+`R/args.R`, so they follow option changes. They:
+
+- use what was said earlier in the session, and ask about the main
+  settings not given (data and output folders, themes, goals, weights,
+  includes, excludes, budget, clustering, solver)
+- ask which system and shell will run the command (e.g. written on
+  Windows, run on a Linux server), and write paths and quoting for it
+- check theme and layer names against the project's `layers.csv` or YAML
+  file, when `data_dir` can be read
+- set the tuning settings (threads, gaps, time limits, `gurobi_2`,
+  `cache_dir`, `logfile`, `quiet`) to what the user used last (kept in
+  Claude's memory) or the defaults, and say which
+- don't run anything
+
 ## Tests
 
 ```

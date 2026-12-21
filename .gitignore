@@ -54,8 +54,9 @@ src/*.o
 src/*.so
 src/*.dll
 
-# Claude Code (local only)
-.claude/
+# Claude Code (local only, except skills)
+.claude/*
+!.claude/skills/
 CLAUDE.md
 docs/handoffs/
 
