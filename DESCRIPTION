@@ -16,4 +16,4 @@ Suggests:
     testthat
 Remotes:
     NCC-CNC/constechr@v0.7.0,
-    NCC-CNC/wheretowork@dev
+    NCC-CNC/wheretowork@v1.5.0

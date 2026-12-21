@@ -2677,7 +2677,7 @@
     },
     "wheretowork": {
       "Package": "wheretowork",
-      "Version": "1.4.0",
+      "Version": "1.5.0",
       "Source": "GitHub",
       "Title": "Interactive Systematic Conservation Planning Application",
       "Description": "Launch an interactive web application for systematic conservation planning. Data can be accessed using projects available on disk, uploaded using project files, or uploaded in shapefile format. Prioritizations are generated using mixed integer programming techniques. The performance of candidate prioritizations can be examined using summary statistics, interactive charts, and tables. Finally, data and prioritizations can also be downloaded for subsequent analysis.",
@@ -2772,8 +2772,8 @@
       "RemoteHost": "api.github.com",
       "RemoteUsername": "NCC-CNC",
       "RemoteRepo": "wheretowork",
-      "RemoteRef": "dev",
-      "RemoteSha": "b27c1a7655534b98f93df8978dc039df90a98699"
+      "RemoteRef": "v1.5.0",
+      "RemoteSha": "2e4776da2354f541acb303da5332e2060c6a7e0b"
     },
     "withr": {
       "Package": "withr",
